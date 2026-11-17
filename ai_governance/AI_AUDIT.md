@@ -91,17 +91,21 @@ copy. An entry you did not reproduce is a fabricated result.
 
 ## Entries
 
-### A-1 — *TODO: Module 1 owner*
-Suggested area: preprocessing or cohort construction (flaws 1, 2, 12).
+### A-1 — **O** · Preprocessing or cohort construction
+*TODO(O): flaws 1, 2 or 12 — a transformer fitted before the split, resampling
+outside the fold, or a cohort filter that introduces survivorship bias.*
 
-### A-2 — *TODO: Module 2 owner*
-Suggested area: splitting, leakage, or statistical assumptions (flaws 4, 7, 8).
+### A-2 — **C** · Splitting, leakage or statistical assumptions
+*TODO(C): flaws 4, 7 or 8 — a random split on ordered data, feature selection
+on the full dataset, or a test applied without checking its assumptions.*
 
-### A-3 — *TODO: Module 3 owner*
-Suggested area: metric choice or comparison fairness (flaws 3, 9).
+### A-3 — **R** · Metric choice or comparison fairness
+*TODO(R): flaws 3 or 9 — accuracy on an imbalanced target, or a tuned new model
+compared against a default-parameter baseline.*
 
-### A-4 — *TODO: Module 4 owner*
-Suggested area: early-stopping leakage or a hallucinated API (flaws 6, 10, 11).
+### A-4 — **A** · Early-stopping leakage or a hallucinated API
+*TODO(A): flaws 6, 10 or 11 — the stopping epoch chosen on test, a function or
+argument that does not exist, or a fabricated reference.*
 
 ---
 
@@ -111,10 +115,10 @@ Fill this in as entries are added; it is what a grader reads first.
 
 | ID | Title | Author | Severity | Impact (before → after) | Guard |
 |---|---|---|---|---|---|
-| A-1 | | | | | |
-| A-2 | | | | | |
-| A-3 | | | | | |
-| A-4 | | | | | |
+| A-1 | | O | | | |
+| A-2 | | C | | | |
+| A-3 | | R | | | |
+| A-4 | | A | | | |
 
 ---
 

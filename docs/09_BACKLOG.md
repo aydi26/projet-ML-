@@ -31,21 +31,21 @@ chasing the third decimal of a score.
 
 | ID | Task | Rubric link | P | Est. (h) | Owner | Depends on | Status |
 |---|---|---|---|---|---|---|---|
-| B01 | Fill `00_PROJECT_CHARTER.md` | Milestone 1 · 15 % | P0 | | M1 | — | ☐ |
-| B02 | Complete the data dictionary incl. availability-at-decision | Milestone 2, leakage cap | P0 | | M1 | B01 | ☐ |
-| B03 | Freeze `04_LEARNING_TESTING_PLAN.md` | leakage cap | P0 | | M2 | B02 | ☐ |
-| B04 | Implement the leakage guards and their tests | criterion 2 · 5 pts | P0 | | M2 | B03 | ☐ |
-| B05 | Data quality report | Milestone 2 · 25 % | P1 | | M1 | B02 | ☐ |
-| B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | M1 | B05 | ☐ |
-| B07 | Baseline + calibration | Milestone 2 · 25 % | P1 | | M2 | B06 | ☐ |
-| B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | M2 | B01 | ☐ |
-| B09 | AutoML v0.1 | Step 2.5 | P1 | | M3 | B07 | ☐ |
-| B10 | Evaluation protocol frozen | criterion 6 · 3 pts | P0 | | M3 | B03 | ☐ |
-| B11 | Limitations of v0.1 | Step 3.1 | P1 | | M3 | B09 | ☐ |
-| B12 | AutoML v0.2 — advanced algorithms | Step 3.2 | P1 | | M3 | B11 | ☐ |
-| B13 | AutoML v0.3 — ensemble | Step 3.5 | P1 | | M3 | B12 | ☐ |
-| B14 | Out-of-course algorithm + paper card | Step 3.6–3.7 | P1 | | M4 | B13 | ☐ |
-| B15 | AutoML v0.4 — implementation and comparison | Step 3.8 | P1 | | M4 | B14 | ☐ |
+| B01 | Fill `00_PROJECT_CHARTER.md` | Milestone 1 · 15 % | P0 | | O | — | ☐ |
+| B02 | Complete the data dictionary incl. availability-at-decision | Milestone 2, leakage cap | P0 | | O | B01 | ☐ |
+| B03 | Freeze `04_LEARNING_TESTING_PLAN.md` | leakage cap | P0 | | C | B02 | ☐ |
+| B04 | Implement the leakage guards and their tests | criterion 2 · 5 pts | P0 | | C | B03 | ☐ |
+| B05 | Data quality report | Milestone 2 · 25 % | P1 | | O | B02 | ☐ |
+| B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | O | B05 | ☐ |
+| B07 | Baseline + calibration | Milestone 2 · 25 % | P1 | | C | B06 | ☐ |
+| B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | C | B01 | ☐ |
+| B09 | AutoML v0.1 | Step 2.5 | P1 | | R | B07 | ☐ |
+| B10 | Evaluation protocol frozen | criterion 6 · 3 pts | P0 | | R | B03 | ☐ |
+| B11 | Limitations of v0.1 | Step 3.1 | P1 | | R | B09 | ☐ |
+| B12 | AutoML v0.2 — advanced algorithms | Step 3.2 | P1 | | R | B11 | ☐ |
+| B13 | AutoML v0.3 — ensemble | Step 3.5 | P1 | | R | B12 | ☐ |
+| B14 | Out-of-course algorithm + paper card | Step 3.6–3.7 | P1 | | A | B13 | ☐ |
+| B15 | AutoML v0.4 — implementation and comparison | Step 3.8 | P1 | | A | B14 | ☐ |
 | B16 | 4–6 `PROMPT_LOG.md` entries (≥1 per member) | criterion 1 · 4 pts | P0 | | all | — | ☐ |
 | B17 | ≥4 `AI_AUDIT.md` entries (≥1 per member) | criterion 2 · 5 pts | P0 | | all | — | ☐ |
 | B18 | Report in English, LaTeX | criterion 4 · 2 pts + bonus | P1 | | all | B15 | ☐ |

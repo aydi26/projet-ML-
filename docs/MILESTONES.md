@@ -22,10 +22,10 @@ Kick-off announced for **2026-11-09**, one week to fix business objectives and s
 
 | Deliverable | File | Owner |
 |---|---|---|
-| Business case, objectives, scope | `docs/00_PROJECT_CHARTER.md` | M1 |
-| Dataset justification and provenance | `docs/00_PROJECT_CHARTER.md` §4 | M1 |
-| Variable inventory | `docs/01_DATA_DICTIONARY.md` | M1 |
-| First look at the data | `notebooks/step1_kickoff/1.1_dataset_selection_and_scope.ipynb` | M1 |
+| Business case, objectives, scope | `docs/00_PROJECT_CHARTER.md` | O |
+| Dataset justification and provenance | `docs/00_PROJECT_CHARTER.md` §4 | O |
+| Variable inventory | `docs/01_DATA_DICTIONARY.md` | O |
+| First look at the data | `notebooks/step1_kickoff/1.1_dataset_selection_and_scope.ipynb` | O |
 | Ownership matrix filled in | `ai_governance/CONTRIBUTIONS.md` | all |
 
 **Exit criteria** — tick before moving on:
@@ -44,12 +44,12 @@ Covers Step 2, points 1 to 4 of the guidelines.
 
 | Deliverable | File | Owner |
 |---|---|---|
-| Quality, statistics, imbalance, correlation | `docs/02_DATA_QUALITY_REPORT.md` | M1 |
-| Preprocessing **with justifications** | `docs/03_PREPROCESSING_RATIONALE.md` | M1 |
-| Learning & testing plan (overfit / underfit / leakage) | `docs/04_LEARNING_TESTING_PLAN.md` | M2 |
-| Baseline + calibration justification | `docs/05_BASELINE_CARD.md` | M2 |
-| State-of-the-art benchmarks | `docs/06_SOTA_BENCHMARKS.md` | M2 |
-| Notebooks 2.1 → 2.5 | `notebooks/step2_standard_solutions/` | M1, M2 |
+| Quality, statistics, imbalance, correlation | `docs/02_DATA_QUALITY_REPORT.md` | O |
+| Preprocessing **with justifications** | `docs/03_PREPROCESSING_RATIONALE.md` | O |
+| Learning & testing plan (overfit / underfit / leakage) | `docs/04_LEARNING_TESTING_PLAN.md` | C |
+| Baseline + calibration justification | `docs/05_BASELINE_CARD.md` | C |
+| State-of-the-art benchmarks | `docs/06_SOTA_BENCHMARKS.md` | C |
+| Notebooks 2.1 → 2.5 | `notebooks/step2_standard_solutions/` | O (2.1–2.2), C (2.3–2.5) |
 
 **Exit criteria:**
 - [ ] Every preprocessing step has a written reason, not just a line of code.
@@ -67,13 +67,13 @@ Covers Step 2 point 5 and all of Step 3.
 
 | Deliverable | File | Owner |
 |---|---|---|
-| AutoML v0.1 (standard) | `src/automl/v0_1.py`, notebook 2.6 | M3 |
-| Evaluation protocol | `docs/07_EVALUATION_PROTOCOL.md` | M3 |
-| Risks and failure modes | `docs/08_RISK_REGISTER.md` | M3 |
-| Prioritised plan for remaining work | `docs/09_BACKLOG.md` | M3 |
-| Limitations of each version | `docs/10_LIMITATIONS_LOG.md` | M3 |
-| AutoML v0.2 (advanced) and v0.3 (ensemble) | `src/automl/`, notebooks 3.1→3.3 | M3 |
-| Out-of-course algorithm + paper | `docs/11_ALGORITHM_CARD_DL.md`, notebook 3.4 | M4 |
+| AutoML v0.1 (standard) | `src/automl/v0_1.py`, notebook 2.6 | R |
+| Evaluation protocol | `docs/07_EVALUATION_PROTOCOL.md` | R |
+| Risks and failure modes | `docs/08_RISK_REGISTER.md` | R |
+| Prioritised plan for remaining work | `docs/09_BACKLOG.md` | R |
+| Limitations of each version | `docs/10_LIMITATIONS_LOG.md` | R |
+| AutoML v0.2 (advanced) and v0.3 (ensemble) | `src/automl/`, notebooks 3.1→3.3 | R |
+| Out-of-course algorithm + paper | `docs/11_ALGORITHM_CARD_DL.md`, notebook 3.4 | A |
 
 **Exit criteria:**
 - [ ] Each version states the limitation of the previous one that motivated it.
@@ -90,7 +90,7 @@ Covers Step 2 point 5 and all of Step 3.
 
 | Deliverable | File | Owner |
 |---|---|---|
-| Final comparison and figures | notebooks 4.1, 4.2 | M4 |
+| Final comparison and figures | notebooks 4.1, 4.2 | A |
 | Report (English, LaTeX) | `report/latex/main.tex` → `report/Report_Group_XX.pdf` | all |
 | 4–6 constrained prompts | `ai_governance/PROMPT_LOG.md` | all (≥1 each) |
 | ≥4 audited AI flaws | `ai_governance/AI_AUDIT.md` | all (≥1 each) |

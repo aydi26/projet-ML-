@@ -6,7 +6,7 @@
 |---|---|
 | **Topic** | *TODO — see `docs/00_PROJECT_CHARTER.md`* |
 | **Dataset** | *TODO* |
-| **Team** | *TODO ×4* |
+| **Team** | O · C · R · A |
 | **Deadline** | Milestone 4 — see `docs/MILESTONES.md` |
 
 ---
@@ -76,10 +76,14 @@ Full detail, including rehearsal questions for the oral: `ai_governance/CONTRIBU
 
 | Module | Scope | Steps | Owner |
 |---|---|---|---|
-| 1 | Data engineering & data quality | 1 · 2.1 | *TODO* |
-| 2 | Validation protocol & baseline | 2.2 · 2.3 · 2.4 | *TODO* |
-| 3 | AutoML pipeline v0.1 → v0.3 | 2.5 · 3.1–3.5 | *TODO* |
-| 4 | Advanced algorithm & evaluation | 3.6 · 3.7 · 3.8 | *TODO* |
+| 1 | Data engineering & data quality | 1 · 2.1 | **O** |
+| 2 | Validation protocol & baseline | 2.2 · 2.3 · 2.4 | **C** |
+| 3 | AutoML pipeline v0.1 → v0.3 | 2.5 · 3.1–3.5 | **R** |
+| 4 | Advanced algorithm & evaluation | 3.6 · 3.7 · 3.8 | **A** |
+
+The modules are chained **O → C → R → A**: each one consumes the previous one's
+output, so a delay propagates downstream. Review cycle is O → C → R → A → O, so
+nobody reviews their own upstream dependency.
 
 ---
 

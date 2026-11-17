@@ -36,9 +36,10 @@ The brief names the high-stakes decisions to document. Cover all three:
 
 | Topic | Entry | Author |
 |---|---|---|
-| Feature engineering & data leakage prevention | ☐ P-__ | |
-| Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☐ P-__ | |
-| Model selection, hyperparameter tuning, and metric choice | ☐ P-__ | |
+| Feature engineering & data leakage prevention | ☐ P-1 | **O** (module 1) |
+| Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☐ P-2 | **C** (module 2) |
+| Model selection, hyperparameter tuning, and metric choice | ☐ P-3 | **R** (module 3) |
+| Out-of-course algorithm & comparison protocol | ☐ P-4 | **A** (module 4) |
 
 ---
 
@@ -83,43 +84,57 @@ Copy this block for each entry. Store the raw transcript in
 
 ## Entries
 
-### P-1 — *TODO: Module 1 owner*
+### P-1 — **O** · Feature engineering & leakage prevention
 
-Suggested topic: **feature engineering & leakage prevention.** Constrain with
-the full column schema, state which columns are recorded after the outcome, and
-require the model to classify each proposed feature as row-wise or fitted.
+*TODO(O): write this entry using the template above.*
 
----
-
-### P-2 — *TODO: Module 2 owner*
-
-Suggested topic: **statistical test selection and assumption checking.** Name
-the test you intend to use, list its assumptions, and demand a fallback for each
-one that might fail. This is the exact pattern Ruta et al. measured.
+Constrain the prompt with the full column schema, state explicitly which columns
+are recorded **after** the outcome is known, and require the assistant to
+classify every proposed feature as row-wise or fitted. Then verify the
+classification yourself — that judgement is what the grader is testing, and it
+is the one an assistant gets wrong.
 
 ---
 
-### P-3 — *TODO: Module 3 owner*
+### P-2 — **C** · Statistical test selection & assumption checking
 
-Suggested topic: **model selection, hyperparameter tuning and metric choice.**
-Constrain with the class balance, the business cost asymmetry, and the
-requirement that the search budget be identical across model families.
+*TODO(C): write this entry using the template above.*
 
----
-
-### P-4 — *TODO: Module 4 owner*
-
-Suggested topic: **the out-of-course algorithm.** Constrain with the
-architecture, the reference paper, the equal-budget comparison protocol, and an
-explicit instruction on where early stopping may read from.
+Name the test you intend to use, list its assumptions (normality, equal
+variance, independence, collinearity), and demand a fallback for each one that
+might fail. This is the exact pattern Ruta et al. measured going from 32.5 % to
+92.5 %, so an entry here that shows the bare → constrained iteration is the
+strongest evidence available for this criterion.
 
 ---
 
-### P-5 — *optional*
+### P-3 — **R** · Model selection, tuning & metric choice
 
-Suggested topic: **reference verification.** If any assistant suggested a paper
-or a benchmark figure, the prompt you used to verify it against the source is a
-legitimate entry — and the verification outcome belongs in `AI_AUDIT.md`.
+*TODO(R): write this entry using the template above.*
+
+Constrain with the class balance, the cost asymmetry from
+`docs/00_PROJECT_CHARTER.md` §2.2, and the requirement that the search budget be
+identical across model families. Ask explicitly what metric is appropriate given
+the imbalance, and reject the answer if it proposes accuracy.
+
+---
+
+### P-4 — **A** · Out-of-course algorithm & comparison protocol
+
+*TODO(A): write this entry using the template above.*
+
+Constrain with the architecture, the reference paper, the equal-budget
+comparison protocol, and an explicit instruction on which split early stopping
+may read from. Assistants default to passing the test set as the evaluation set
+— if yours does, that is your `AI_AUDIT.md` entry A-4 written for you.
+
+---
+
+### P-5 — *optional, any member* · Reference verification
+
+If an assistant suggested a paper or a benchmark figure, the prompt you used to
+verify it against the source is a legitimate entry — and the outcome of that
+verification belongs in `AI_AUDIT.md`.
 
 ---
 

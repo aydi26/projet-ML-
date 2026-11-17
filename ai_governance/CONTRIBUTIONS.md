@@ -1,6 +1,7 @@
 # CONTRIBUTIONS — Ownership Matrix
 
 **Group XX · ML-2026, ESILV · Major: Data & Artificial Intelligence**
+**Members: O · C · R · A**
 
 > Brief requirement: *"Clear Module Ownership: Divide the pipeline into 4 distinct
 > modules (1 owner per student) documented in CONTRIBUTIONS.md."*
@@ -8,23 +9,47 @@
 > CONTRIBUTIONS.md"* — and it is the map the examiner uses to decide who to
 > question about what during the individual defense.
 
-**Fill in the four names before the first commit.**
+---
+
+## 0. Assignment at a glance
+
+| Member | Module | Scope | Guideline steps |
+|---|---|---|---|
+| **O** | 1 | Data engineering & data quality | Step 1 · 2.1 |
+| **C** | 2 | Validation protocol & baseline | Step 2.2 · 2.3 · 2.4 |
+| **R** | 3 | AutoML pipeline v0.1 → v0.3 | Step 2.5 · 3.1–3.5 |
+| **A** | 4 | Advanced algorithm & evaluation | Step 3.6 · 3.7 · 3.8 |
+
+The modules are chained: **O → C → R → A**. O's cohort feeds C's protocol, which
+feeds R's pipeline, which feeds A's comparison. Whoever is late blocks everyone
+downstream, so the hand-off dates in `docs/09_BACKLOG.md` matter more than the
+individual deadlines.
+
+Swap freely if someone's interests fit better — but do it **now**, before work
+starts, and update this table rather than letting the real split drift away
+from the documented one.
 
 ---
 
-## 1. Module ownership
+## 1. Module detail
 
-### Module 1 — Data Engineering & Data Quality
-**Owner:** *TODO*
+### Module 1 — Data Engineering & Data Quality · **O**
 
 | | |
 |---|---|
 | Guideline steps | Step 1 · Step 2.1 |
-| Code owned | `src/data/`, `src/features/` |
+| Code owned | `src/config.py`, `src/data/`, `src/features/` |
 | Notebooks | `1.1_dataset_selection_and_scope`, `2.1_raw_data_analysis`, `2.2_preprocessing` |
 | Docs owned | `00_PROJECT_CHARTER`, `01_DATA_DICTIONARY`, `02_DATA_QUALITY_REPORT`, `03_PREPROCESSING_RATIONALE` |
 | Report sections | Business scope · Data description and exploration (missing values, imbalanced data, outliers) |
 | Tests owned | `tests/test_preprocessing.py` |
+| Hands off to | **C** — the cohort frame and the leakage blacklist |
+
+**O's critical task:** the `available_at_decision` column of the data
+dictionary. Classifying each variable as available before, at, or after the
+decision is what protects the group from the 10/20 leakage cap. Do not delegate
+it to an assistant — it is the judgement being graded, and the one an LLM gets
+wrong.
 
 **Defense questions to rehearse**
 - Why is a given row excluded from the cohort, and what bias does that filter introduce?
@@ -34,8 +59,7 @@
 
 ---
 
-### Module 2 — Validation Protocol & Baseline
-**Owner:** *TODO*
+### Module 2 — Validation Protocol & Baseline · **C**
 
 | | |
 |---|---|
@@ -45,6 +69,12 @@
 | Docs owned | `04_LEARNING_TESTING_PLAN`, `05_BASELINE_CARD`, `06_SOTA_BENCHMARKS` |
 | Report sections | Problem formalisation · Data splitting for train/test · Comparison with the baseline |
 | Tests owned | `tests/test_splits.py`, `tests/test_leakage.py` |
+| Hands off to | **R** — the frozen protocol, the splits and the baseline numbers |
+
+**C's critical task:** freezing the learning & testing plan **before** anyone
+fits a model, and implementing the leakage guards so the rule is enforced by
+code rather than by memory. A protocol decided after seeing results is not a
+protocol.
 
 **Defense questions to rehearse**
 - Name the eight leakage vectors in doc 04 §5. Which apply here?
@@ -54,37 +84,49 @@
 
 ---
 
-### Module 3 — AutoML Pipeline v0.1 → v0.3
-**Owner:** *TODO*
+### Module 3 — AutoML Pipeline v0.1 → v0.3 · **R**
 
 | | |
 |---|---|
 | Guideline steps | Step 2.5 · Step 3.1–3.5 |
-| Code owned | `src/automl/`, `src/models/classical.py`, `src/models/ensemble.py` |
+| Code owned | `src/automl/`, `src/models/classical.py`, `src/models/ensemble.py`, `src/utils/` |
 | Notebooks | `2.6_automl_v0.1`, `3.1_limitations_of_v0.1`, `3.2_automl_v0.2_advanced`, `3.3_automl_v0.3_ensemble` |
 | Docs owned | `07_EVALUATION_PROTOCOL`, `08_RISK_REGISTER`, `09_BACKLOG`, `10_LIMITATIONS_LOG` |
 | Report sections | Presentation of your models · Implementation and hyperparameters · Limitations |
 | Tests owned | `tests/test_reproducibility.py` |
+| Hands off to | **A** — the search budget, the protocol and the v0.3 results to beat |
+
+**R's critical task:** the versioning discipline. No v0.2 without a *measured*
+limitation of v0.1 in `10_LIMITATIONS_LOG.md`. That log is what turns the
+v0.1 → v0.4 sequence into a scientific argument instead of a list of models
+tried at random. R also fixes the shared search budget every later version must
+reuse.
 
 **Defense questions to rehearse**
 - Which limitation of v0.1 motivated v0.2? Show the evidence.
 - What does the ensemble's combination rule actually receive as input?
 - Why this hyperparameter budget, and was it equal across model families?
-- What is the precision–recall trade-off in your operating point?
+- What is the precision–recall trade-off at your operating point?
 
 ---
 
-### Module 4 — Advanced Algorithm & Evaluation
-**Owner:** *TODO*
+### Module 4 — Advanced Algorithm & Evaluation · **A**
 
 | | |
 |---|---|
 | Guideline steps | Step 3.6 · 3.7 · 3.8 |
-| Code owned | `src/models/deep.py`, `src/evaluation/` |
+| Code owned | `src/models/deep.py`, `src/evaluation/`, `src/utils/plotting.py` |
 | Notebooks | `3.4_automl_v0.4_deep_learning`, `4.1_final_comparison`, `4.2_report_figures` |
 | Docs owned | `11_ALGORITHM_CARD_DL` |
 | Report sections | Results (metrics, overfitting/underfitting/imbalance) · Discussion and conclusion |
 | Tests owned | `tests/test_metrics.py` |
+| Depends on | everyone — A scores the test set last, once |
+
+**A's critical task:** two things, both high-stakes. First, early stopping must
+read the **validation** split, never test — it raises no error, survives code
+review, and inflates every number reported afterwards. Second, A owns the final
+comparison, which means owning the honesty of the conclusion: if the intervals
+overlap, the answer is "no detectable difference", not a winner.
 
 **Defense questions to rehearse**
 - Explain your algorithm without the paper in front of you.
@@ -96,13 +138,18 @@
 
 ## 2. Shared responsibilities
 
-| Item | Everyone |
-|---|---|
-| `README.md`, `requirements.txt` | review |
-| Report (English, LaTeX) | own sections + full proofread |
-| `PROMPT_LOG.md` | **≥1 entry each** |
-| `AI_AUDIT.md` | **≥1 entry each** |
-| Code review | every PR reviewed by one teammate |
+| Item | O | C | R | A |
+|---|---|---|---|---|
+| `README.md`, `requirements.txt` | review | review | review | review |
+| Report — own sections | ✔ | ✔ | ✔ | ✔ |
+| Report — full proofread (English!) | ✔ | ✔ | ✔ | ✔ |
+| `PROMPT_LOG.md` | **≥1 entry** | **≥1 entry** | **≥1 entry** | **≥1 entry** |
+| `AI_AUDIT.md` | **≥1 entry** | **≥1 entry** | **≥1 entry** | **≥1 entry** |
+| Code review | reviews C | reviews R | reviews A | reviews O |
+
+The review cycle O → C → R → A → O means nobody reviews their own upstream
+dependency, and everyone reads code they did not write — which is also the best
+preparation for the statistical-rigor questions at the defense.
 
 ---
 
@@ -110,38 +157,39 @@
 
 Update as you go. An honest, slightly uneven table beats a suspiciously perfect one.
 
-| Owner | Module | Commits | PRs reviewed | Approx. hours | Main contributions |
+| Member | Module | Commits | PRs reviewed | Approx. hours | Main contributions |
 |---|---|---|---|---|---|
-| *TODO* | 1 | | | | |
-| *TODO* | 2 | | | | |
-| *TODO* | 3 | | | | |
-| *TODO* | 4 | | | | |
+| O | 1 | | | | |
+| C | 2 | | | | |
+| R | 3 | | | | |
+| A | 4 | | | | |
 
 ---
 
 ## 4. Anti-penalty checklist
 
 Failing to author at least one entry in **both** governance files costs
-**−2 points individually**.
+**−2 points individually**. Tick when written and signed.
 
-| Owner | `PROMPT_LOG.md` entry ID | `AI_AUDIT.md` entry ID |
-|---|---|---|
-| Module 1 | ☐ P-__ | ☐ A-__ |
-| Module 2 | ☐ P-__ | ☐ A-__ |
-| Module 3 | ☐ P-__ | ☐ A-__ |
-| Module 4 | ☐ P-__ | ☐ A-__ |
+| Member | `PROMPT_LOG.md` | Suggested topic | `AI_AUDIT.md` | Suggested area |
+|---|---|---|---|---|
+| **O** | ☐ P-1 | feature engineering & leakage prevention | ☐ A-1 | preprocessing / cohort construction |
+| **C** | ☐ P-2 | statistical test selection & assumption checking | ☐ A-2 | splitting, leakage, assumptions |
+| **R** | ☐ P-3 | model selection, tuning, metric choice | ☐ A-3 | metric choice, comparison fairness |
+| **A** | ☐ P-4 | the out-of-course algorithm | ☐ A-4 | early-stopping leakage, hallucinated API |
 
 ---
 
 ## 5. Git workflow
 
 ```bash
-git checkout -b module-1-data-audit
+git checkout -b module-1-data-audit     # or module-2-…, module-3-…, module-4-…
 # work, commit in small steps
 git push -u origin module-1-data-audit
-# open a PR, one teammate reviews, then merge
+# open a PR, your assigned reviewer approves, then merge
 ```
 
 - Never commit directly to `main`.
 - Run `nbstripout --install` once per clone, or notebook diffs become unusable.
 - Run `pytest -q` before every push.
+- Branch names: `module-<n>-<short-topic>`.

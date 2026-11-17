@@ -26,11 +26,11 @@ Keep entries short. Five lines per meeting is enough.
 
 ### 2026-11-__ — Kick-off
 
-**Present:** *TODO*
+**Present:** O, C, R, A
 **Decisions:**
 - D-1: Dataset selected — *TODO*, justification in `docs/00_PROJECT_CHARTER.md` §4
-- D-2: Module ownership fixed — see `ai_governance/CONTRIBUTIONS.md`
-- D-3: Branch-per-module workflow, review by one teammate before merge
+- D-2: Module ownership fixed — O→1, C→2, R→3, A→4. See `ai_governance/CONTRIBUTIONS.md`
+- D-3: Branch-per-module workflow; review cycle O→C→R→A→O
 - D-4: `nbstripout --install` mandatory on every clone
 
 **Open questions:**

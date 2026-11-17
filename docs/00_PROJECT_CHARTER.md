@@ -15,7 +15,7 @@ judged against the problem statement fixed here.
 | Field | Value |
 |---|---|
 | Group number | *TODO* |
-| Members | *TODO ×4* |
+| Members | O · C · R · A |
 | Major | Data & Artificial Intelligence |
 | Course | ML-2026, ESILV — N. Mellouli |
 | Kick-off date | 2026-11-09 |
@@ -117,12 +117,13 @@ may enter the features. One paragraph, then one display equation.*
 
 | Module | Scope | Owner |
 |---|---|---|
-| 1 | Data engineering & data quality | *TODO* |
-| 2 | Validation protocol & baseline | *TODO* |
-| 3 | AutoML pipeline v0.1 → v0.3 | *TODO* |
-| 4 | Advanced algorithm & evaluation | *TODO* |
+| 1 | Data engineering & data quality | **O** |
+| 2 | Validation protocol & baseline | **C** |
+| 3 | AutoML pipeline v0.1 → v0.3 | **R** |
+| 4 | Advanced algorithm & evaluation | **A** |
 
-Detailed responsibilities: `ai_governance/CONTRIBUTIONS.md`.
+Detailed responsibilities, hand-offs and defense questions:
+`ai_governance/CONTRIBUTIONS.md`.
 
 ---
 
@@ -133,7 +134,7 @@ members have read and agreed to this document.
 
 | Member | Date | Agreed |
 |---|---|---|
-| *TODO* | | ☐ |
-| *TODO* | | ☐ |
-| *TODO* | | ☐ |
-| *TODO* | | ☐ |
+| O | | ☐ |
+| C | | ☐ |
+| R | | ☐ |
+| A | | ☐ |
