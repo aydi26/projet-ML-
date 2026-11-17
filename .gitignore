@@ -1,8 +1,59 @@
+# ---------------------------------------------------------------------------
+# Data — NEVER commit. The raw Kaggle archive is ~430 MB gzipped (~1.6 GB raw),
+# far above GitHub's 100 MB per-file hard limit. Each teammate downloads it
+# locally with `python scripts/download_data.py`.
+#
+# NB: a bare `data/` would stop git descending into the folder, so the .gitkeep
+# markers could never be re-included and the tree would not survive a clone.
+# `data/**` + re-including directories is the pattern that actually works.
+# ---------------------------------------------------------------------------
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Experiment outputs: configs ARE committed (reproducibility), results are not.
+experiments/results/**
+!experiments/results/**/
+!experiments/results/**/.gitkeep
+
+# Trained model binaries
+*.pt
+*.pth
+*.pkl
+*.joblib
+*.cbm
+
+# Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
-.ipynb_checkpoints/
+*.egg-info/
 .pytest_cache/
+.ipynb_checkpoints/
+
+# Jupyter — run `nbstripout --install` once per clone so outputs never land here
+*.nbconvert.ipynb
+
+# Secrets
+.env
+kaggle.json
+
+# LaTeX build artefacts
+report/latex/*.aux
+report/latex/*.log
+report/latex/*.out
+report/latex/*.toc
+report/latex/*.bbl
+report/latex/*.blg
+report/latex/*.synctex.gz
+report/latex/*.fdb_latexmk
+report/latex/*.fls
+
+# Submission archive (rebuilt by scripts/make_submission.py)
+Group_*_DS_Project.zip
+
+# OS
 .DS_Store
 Thumbs.db
 desktop.ini

@@ -1,0 +1,100 @@
+"""Leakage guards — Owner: Module 2.
+
+One test per vector of `docs/04_LEARNING_TESTING_PLAN.md` section 5.
+
+The brief caps the technical grade at 10/20 for uncaught leakage. These tests
+are what turns "we were careful" into "we can prove it".
+
+Remove `@pytest.mark.skip` as you implement each guard.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+pytestmark = pytest.mark.skip(reason="TODO(M2): implement src/validation/leakage.py")
+
+
+# --- Vector 1: target leakage ----------------------------------------------
+def test_leaky_column_is_rejected(toy_leaky):
+    """A post-outcome column in the feature matrix must raise."""
+    from src.validation.leakage import LeakageError, assert_no_leaky_columns
+
+    with pytest.raises(LeakageError):
+        assert_no_leaky_columns(toy_leaky)
+
+
+def test_clean_frame_passes(toy_timeseries):
+    from src.validation.leakage import assert_no_leaky_columns
+
+    assert_no_leaky_columns(toy_timeseries)  # must not raise
+
+
+def test_blacklist_entries_exist_in_the_data(toy_leaky):
+    """A blacklist entry matching no column protects nothing.
+
+    Column names differ between dataset snapshots; this catches a blacklist
+    copied from somewhere else.
+    """
+    from src.config import LEAKY_COLUMNS
+
+    unknown = set(LEAKY_COLUMNS) - set(toy_leaky.columns)
+    assert not unknown, f"blacklisted names absent from the data: {sorted(unknown)}"
+
+
+# --- Vector 2: temporal leakage --------------------------------------------
+def test_shuffled_split_is_rejected(toy_timeseries):
+    """The guard a random split must fail. This is the whole point."""
+    from src.validation.leakage import LeakageError, assert_temporal_order
+
+    shuffled = toy_timeseries.sample(frac=1.0, random_state=42).reset_index(drop=True)
+    n = len(shuffled) // 3
+    with pytest.raises(LeakageError):
+        assert_temporal_order(
+            shuffled["period"][:n],
+            shuffled["period"][n : 2 * n],
+            shuffled["period"][2 * n :],
+        )
+
+
+def test_empty_split_fails_loudly(toy_timeseries):
+    """A misconfigured window must raise a readable error, not a TypeError."""
+    from src.validation.leakage import LeakageError, assert_temporal_order
+
+    with pytest.raises(LeakageError):
+        assert_temporal_order(
+            toy_timeseries["period"], toy_timeseries["period"], toy_timeseries["period"][:0]
+        )
+
+
+# --- Vector 3: preprocessing leakage ---------------------------------------
+def test_transformer_fitted_on_full_frame_is_detected(toy_timeseries):
+    """The classic mistake: fit on everything, split afterwards."""
+    from sklearn.preprocessing import StandardScaler
+
+    from src.validation.leakage import LeakageError, assert_fitted_on_train_only
+
+    scaler = StandardScaler().fit(toy_timeseries[["amount", "income"]])
+    with pytest.raises(LeakageError):
+        assert_fitted_on_train_only(scaler, n_train=len(toy_timeseries) // 2)
+
+
+# --- Vector 4: group leakage -----------------------------------------------
+def test_entity_appearing_in_both_splits_is_rejected(toy_timeseries):
+    from src.validation.leakage import LeakageError, assert_no_group_overlap
+
+    ids = toy_timeseries["entity_id"]
+    with pytest.raises(LeakageError):
+        assert_no_group_overlap(ids, ids)
+
+
+# --- Vector 8: duplicate leakage -------------------------------------------
+def test_duplicate_rows_across_splits_are_rejected(toy_timeseries):
+    from src.validation.leakage import (
+        LeakageError,
+        assert_no_duplicate_rows_across_splits,
+    )
+
+    duped = toy_timeseries.head(100)
+    with pytest.raises(LeakageError):
+        assert_no_duplicate_rows_across_splits(duped.loc[duped.index.repeat(2)])

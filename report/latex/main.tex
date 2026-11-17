@@ -1,0 +1,263 @@
+% ---------------------------------------------------------------------------
+% ML-2026 project report — ESILV
+%
+% The section structure below follows the REPORT TEMPLATE STRUCTURE given in
+% the guidelines (slide 26) exactly. Do not reorder it: a grader reading with
+% the template in hand should find every section where it is expected.
+%
+% TWO HARD RULES FROM THE GUIDELINES
+%   - The report MUST be in English. Otherwise the grade is DIVIDED BY 2.
+%   - LaTeX earns +1 to +2 bonus points "according to the quality of your work".
+%
+% Compile:  latexmk -pdf main.tex        (or upload this folder to Overleaf)
+% Then:     copy the PDF to  report/Report_Group_XX.pdf
+% ---------------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+\bibliographystyle{plainnat}
+
+\graphicspath{{../figures/}}
+
+% Delete this macro before submitting — unresolved TODOs in a submitted report
+% read as an unfinished project.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\title{\textbf{\todo{Project title}}\\[0.3em]
+       \large \todo{One-line subtitle stating the methodological claim}}
+\author{Group XX \\[0.4em]
+  \small \todo{Student 1} \and \small \todo{Student 2} \and
+  \small \todo{Student 3} \and \small \todo{Student 4}}
+\date{ESILV --- Machine Learning 2026 --- \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{150--200 words, written LAST. State the business problem, the dataset,
+the protocol that controls leakage, the models compared, the headline result
+\emph{with its confidence interval}, and the main limitation. If the new model
+did not beat the baseline, say so here.}
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{Business Scope}
+% Guidelines slide 25: "define precisely the problem you want to solve, the
+% objective of your project, and how this is directly linked to your field of
+% specialization."
+% Source document: docs/00_PROJECT_CHARTER.md
+
+\subsection{The decision being automated}
+\todo{Name the concrete decision, who makes it today, and on what basis.}
+
+\subsection{Cost of errors}
+\todo{The asymmetry between a false positive and a false negative. This is what
+justifies the metric choice in Section~\ref{sec:metrics}; the grader will check
+that the two are consistent.}
+
+\subsection{Link to the Data \& AI specialisation}
+\todo{The applied domain is the terrain; the methodological contribution is the
+subject. State it explicitly.}
+
+\subsection{Objectives and success criteria}
+\todo{Defined before the experiments, from charter section 2.4.}
+
+% ===========================================================================
+\section{Problem Formalisation and Methods}
+
+\subsection{Formalisation}
+\todo{Translate the business problem into mathematics. Define the input space,
+the label, the quantity being estimated, and the constraint on which
+information may enter the features. One paragraph, then one display equation.}
+
+\begin{equation}
+  \todo{\hat{p}(x) = \Pr(y = 1 \mid X = x)}
+\end{equation}
+
+\subsection{Algorithm description}
+\label{sec:algorithms}
+% Source: docs/11_ALGORITHM_CARD_DL.md and docs/10_LIMITATIONS_LOG.md
+\todo{One subsection per model family: baseline, the standard algorithms of
+v0.1, the advanced variants of v0.2, the ensemble of v0.3, and the
+out-of-course algorithm of v0.4. For the last one, describe the mechanism and
+cite the reference paper.}
+
+\subsection{Limitations}
+\todo{Limitations of the \emph{methods}, before any results. Limitations of the
+data go in Section~\ref{sec:data}; limitations of the findings go in
+Section~\ref{sec:discussion}.}
+
+% ===========================================================================
+\section{Methodology}
+
+\subsection{Data description and exploration}
+\label{sec:data}
+% Source: docs/01_DATA_DICTIONARY.md, docs/02_DATA_QUALITY_REPORT.md
+\todo{Source, snapshot, licence, size, time span. The cohort filters and what
+each one removed. Reference Figure~\ref{fig:target_over_time}.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{target_over_time.png}
+  \caption{\todo{Target rate per period. Drift here is the empirical
+  justification for the splitting strategy of Section~\ref{sec:splitting}.}}
+  \label{fig:target_over_time}
+\end{figure}
+
+\subsubsection{Missing values}
+\todo{Extent, mechanism (MCAR / MAR / MNAR) with the evidence, and whether
+missingness is informative about the target. State the imputation rule
+\emph{and why} --- "we imputed with the median" is not a justification.}
+
+\subsubsection{Imbalanced data}
+\todo{Positive rate, the accuracy of a constant majority predictor, and the
+chance level of the primary metric. Then the handling strategy and why it was
+preferred to the alternatives.}
+
+\subsubsection{Outliers}
+\todo{Detection method and threshold, how many were flagged, and whether they
+are data errors or genuine extremes. If you clipped, explain why the bounds
+were estimated inside the pipeline.}
+
+\subsection{Data splitting for train/test}
+\label{sec:splitting}
+% Source: docs/04_LEARNING_TESTING_PLAN.md
+\todo{The splitting strategy, justified by the evidence in
+Section~\ref{sec:data} rather than by a general principle. Then
+Table~\ref{tab:leakage}, which is the methodological core of this report.}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{p{4.2cm}p{5.2cm}p{4.2cm}}
+    \toprule
+    \textbf{Leakage vector} & \textbf{Control} & \textbf{Evidence / impact} \\
+    \midrule
+    Target (post-outcome features) & \todo{} & \todo{} \\
+    Temporal (shuffled split)      & \todo{} & \todo{} \\
+    Preprocessing (fit before split) & \todo{} & \todo{} \\
+    Group (repeated entities)      & \todo{} & \todo{} \\
+    Selection (features chosen on all data) & \todo{} & \todo{} \\
+    Early stopping / threshold on test & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Leakage vectors, the control applied to each, and the measured
+  inflation where it was quantified.}
+  \label{tab:leakage}
+\end{table}
+
+\subsection{Algorithm implementation and hyperparameters}
+\todo{Search space, search method, and the budget --- stated explicitly and
+confirmed \emph{equal} across model families. An unequal budget invalidates
+the comparison. Also: seeds, number of repetitions, hardware.}
+
+% ===========================================================================
+\section{Results}
+
+\subsection{Metrics}
+\label{sec:metrics}
+% Source: docs/07_EVALUATION_PROTOCOL.md
+\todo{The primary metric and why it fits the cost asymmetry of Section 1.2.
+Say what a random model would score, so "better than chance" is readable.}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Model} & \textbf{Primary [95\,\% CI]} & \textbf{Secondary} &
+    \textbf{Brier} & \textbf{ECE} \\
+    \midrule
+    Majority class (trivial)   & \todo{} & & & \\
+    Baseline                   & \todo{} & & & \\
+    AutoML v0.1                & \todo{} & & & \\
+    AutoML v0.2                & \todo{} & & & \\
+    AutoML v0.3 (ensemble)     & \todo{} & & & \\
+    AutoML v0.4 (out-of-course)& \todo{} & & & \\
+    \bottomrule
+  \end{tabular}
+  \caption{Performance on the test window, scored once after all model
+  selection was frozen. Intervals are \todo{method} over \todo{n} resamples.}
+  \label{tab:results}
+\end{table}
+
+\subsection{Overfitting, underfitting and imbalance}
+\todo{Train--validation gap per model and your reading of it. How the imbalance
+handling changed the results. Reference the learning and validation curves.}
+
+\subsection{Evaluation and comparison with the baseline}
+\todo{Apply the decision rule fixed in the evaluation protocol. If the
+intervals overlap, the honest conclusion is "no detectable difference at this
+sample size", not a winner on the third decimal. Then compare against the
+published benchmarks of \texttt{docs/06\_SOTA\_BENCHMARKS.md}, noting where the
+protocols differ and why that makes the numbers only indicatively comparable.}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{model_comparison.png}
+    \caption{\todo{Comparison with intervals}}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{calibration.png}
+    \caption{\todo{Reliability diagrams}}
+  \end{subfigure}
+  \caption{\todo{Caption stating the takeaway, not just the content.}}
+  \label{fig:results}
+\end{figure}
+
+% ===========================================================================
+\section{Discussion and Conclusion}
+\label{sec:discussion}
+
+\subsection{How each obstacle was addressed}
+% Guidelines slide 25 asks for this explicitly.
+\todo{One short paragraph each: parameter optimisation, overfitting,
+underfitting, class imbalance, and leakage. Say what you tried, what failed,
+and what you kept.}
+
+\subsection{Failure modes}
+\todo{Which slices degrade, and would the model survive covariate shift?
+Report the stress tests you actually ran, not predictions you did not test.}
+
+\subsection{Threats to validity}
+\todo{Selection bias, one data source, one period, label definition,
+generalisation beyond the studied population.}
+
+\subsection{Conclusion on the business case}
+\todo{Return to Section 1. Would you deploy this? Under what monitoring? What
+would you build next, and why that rather than more tuning?}
+
+% ===========================================================================
+\section*{AI Governance}
+\addcontentsline{toc}{section}{AI Governance}
+
+Generative AI was used as an engineering accelerator, not as an autonomous
+analyst. The constrained prompts behind each high-stakes decision are logged in
+\texttt{ai\_governance/PROMPT\_LOG.md}; \todo{N} substantive flaws caught in
+AI-generated logic, with root causes and verified fixes, are documented in
+\texttt{ai\_governance/AI\_AUDIT.md}; module ownership is recorded in
+\texttt{ai\_governance/CONTRIBUTIONS.md}. Every statistical claim in this report
+was verified by the authors against the code in \texttt{src/}.
+
+\bibliography{references}
+
+\end{document}
