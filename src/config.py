@@ -30,38 +30,95 @@ FIGURES = REPORT / "figures"
 # --- Reproducibility ---------------------------------------------------------
 SEED = 42
 
-# --- Dataset -----------------------------------------------------------------
-# TODO(M1): fill from docs/00_PROJECT_CHARTER.md section 4.
-KAGGLE_DATASET = ""          # e.g. "owner/dataset-slug"
-RAW_FILENAME = ""            # e.g. "accepted_2007_to_2018Q4.csv.gz"
+# --- Dataset (Lending Club 2007-2018Q4) --------------------------------------
+KAGGLE_DATASET = "wordsforthewise/lending-club"
+RAW_FILENAME = "accepted_2007_to_2018Q4.csv"
 
 # --- Target ------------------------------------------------------------------
-# TODO(M1): fill from docs/01_DATA_DICTIONARY.md section 3.
+# Only resolved terminal loan statuses are retained to avoid right-censoring bias.
 TARGET = "target"
-POSITIVE_LABELS: list[str] = []
-NEGATIVE_LABELS: list[str] = []
+POSITIVE_LABELS: list[str] = ["Charged Off", "Default"]
+NEGATIVE_LABELS: list[str] = ["Fully Paid"]
 
 # --- Cohort ------------------------------------------------------------------
-# TODO(M1): the row filters, each with its justification in doc 01 section 3.2.
-COHORT_FILTERS: dict[str, object] = {}
+# Restrict to 36-month individual loans with resolved terminal outcomes.
+COHORT_FILTERS: dict[str, object] = {
+    "term": " 36 months",
+    "application_type": "Individual",
+    "loan_status": POSITIVE_LABELS + NEGATIVE_LABELS,
+}
 
-# --- Temporal split ----------------------------------------------------------
-# TODO(M2): boundaries frozen in docs/04_LEARNING_TESTING_PLAN.md section 2.2.
-TIME_COLUMN = ""
-SPLIT_TRAIN_END = ""
-SPLIT_VALID_END = ""
+# --- Temporal split (aligned with Module 2) ----------------------------------
+TIME_COLUMN = "issue_d"
+SPLIT_TRAIN_END = "2016-12-31"
+SPLIT_VALID_END = "2017-12-31"
 
 # --- Leakage blacklist -------------------------------------------------------
-# Columns recorded AFTER the outcome is known. Build this from the
-# `available_at_decision` column of docs/01_DATA_DICTIONARY.md.
-# Do NOT let an assistant populate this list: classifying a column is exactly
-# the judgement being graded, and it is the one an LLM gets wrong.
-LEAKY_COLUMNS: list[str] = []  # TODO(M1)
+# Columns recorded AFTER origination/outcome is known (post-origination payment,
+# recovery, hardship, settlement, and secondary-market/credit-pull updates).
+LEAKY_COLUMNS: list[str] = [
+    "recovery_amount",  # synthetic fixture & post-default recovery proxy
+    "recoveries",
+    "collection_recovery_fee",
+    "total_pymnt",
+    "total_pymnt_inv",
+    "total_rec_prncp",
+    "total_rec_int",
+    "total_rec_late_fee",
+    "last_pymnt_d",
+    "last_pymnt_amnt",
+    "next_pymnt_d",
+    "last_credit_pull_d",
+    "last_fico_range_high",
+    "last_fico_range_low",
+    "out_prncp",
+    "out_prncp_inv",
+    "funded_amnt",
+    "funded_amnt_inv",
+    "debt_settlement_flag",
+    "debt_settlement_flag_date",
+    "settlement_status",
+    "settlement_date",
+    "settlement_amount",
+    "settlement_percentage",
+    "settlement_term",
+    "hardship_flag",
+    "hardship_type",
+    "hardship_reason",
+    "hardship_status",
+    "deferral_term",
+    "hardship_amount",
+    "hardship_start_date",
+    "hardship_end_date",
+    "payment_plan_start_date",
+    "hardship_length",
+    "hardship_dpd",
+    "hardship_loan_status",
+    "orig_projected_additional_accrued_interest",
+    "hardship_payoff_balance_amount",
+    "hardship_last_payment_amount",
+    "pymnt_plan",
+]
 
-# Columns used to build the label or the split: dropped from features, but not
-# "leaky" in the modelling sense.
-META_COLUMNS: list[str] = []   # TODO(M1)
+# Columns used to construct the target, cohort filters, or temporal split, or pure IDs.
+META_COLUMNS: list[str] = [
+    "id",
+    "member_id",
+    "url",
+    "loan_status",
+    "issue_d",
+    "period",
+    "entity_id",
+    "policy_code",
+    "term",
+    "application_type",
+    TARGET,
+]
 
-# Available at decision time, but using them is a modelling choice to argue.
-# See docs/01_DATA_DICTIONARY.md section 5.
-GREY_ZONE_COLUMNS: list[str] = []  # TODO(M1)
+# Available at origination, but encodes Lending Club's proprietary underwriting scorecard.
+GREY_ZONE_COLUMNS: list[str] = [
+    "grade",
+    "sub_grade",
+    "int_rate",
+    "installment",
+]

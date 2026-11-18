@@ -35,35 +35,38 @@ def main() -> int:
         print("Fill it from docs/00_PROJECT_CHARTER.md section 4 before running this.")
         return 1
 
-    try:
-        from kaggle.api.kaggle_api_extended import KaggleApi
-    except ImportError:
-        print("The `kaggle` package is missing. Run: pip install -r requirements.txt")
-        return 1
-
-    api = KaggleApi()
-    try:
-        api.authenticate()
-    except Exception as exc:  # noqa: BLE001 — show the real cause to the user
-        print(f"Kaggle authentication failed: {exc}\n")
-        print("Place kaggle.json as described in this file's docstring, or download")
-        print(f"manually from https://www.kaggle.com/datasets/{KAGGLE_DATASET}")
-        print(f"and drop the files into {DATA_RAW}")
-        return 1
-
-    DATA_RAW.mkdir(parents=True, exist_ok=True)
-
     if args.all:
-        print(f"[get ] whole dataset {KAGGLE_DATASET}")
-        api.dataset_download_files(KAGGLE_DATASET, path=str(DATA_RAW), unzip=True)
+        target = None
+        needs_download = True
     else:
         target = args.file or RAW_FILENAME
         if not target:
             print("No file specified and src/config.py: RAW_FILENAME is empty.")
             print("Use --file <name>, or --all.")
             return 1
-        if (DATA_RAW / target).exists():
+        needs_download = not (DATA_RAW / target).exists()
+        if not needs_download:
             print(f"[skip] {target} already present")
+
+    if needs_download:
+        try:
+            from kaggle.api.kaggle_api_extended import KaggleApi
+            api = KaggleApi()
+            api.authenticate()
+        except ImportError:
+            print("The `kaggle` package is missing. Run: pip install -r requirements.txt")
+            return 1
+        except Exception as exc:  # noqa: BLE001 — show the real cause to the user
+            print(f"Kaggle authentication failed: {exc}\n")
+            print("Place kaggle.json as described in this file's docstring, or download")
+            print(f"manually from https://www.kaggle.com/datasets/{KAGGLE_DATASET}")
+            print(f"and drop the files into {DATA_RAW}")
+            return 1
+
+        DATA_RAW.mkdir(parents=True, exist_ok=True)
+        if args.all:
+            print(f"[get ] whole dataset {KAGGLE_DATASET}")
+            api.dataset_download_files(KAGGLE_DATASET, path=str(DATA_RAW), unzip=True)
         else:
             print(f"[get ] {target} — this can take several minutes")
             api.dataset_download_file(KAGGLE_DATASET, target, path=str(DATA_RAW))

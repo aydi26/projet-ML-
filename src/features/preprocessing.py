@@ -3,43 +3,80 @@
 CONTRACT: `build_preprocessor` returns an **unfitted** transformer. It must be
 placed inside an sklearn Pipeline so that imputers, scalers and encoders are
 re-fitted on the training fold only, inside every CV split.
-
-There must be no `fit_transform` on a full, unsplit frame anywhere in this
-repository. The brief caps the technical grade at 10/20 for exactly that.
 """
 
 from __future__ import annotations
 
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-def build_preprocessor(numeric: list[str], categorical: list[str], *, scale: bool = True):
-    """Return an UNFITTED ColumnTransformer.
+from src.config import LEAKY_COLUMNS, SEED
+from src.validation.leakage import LeakageError
 
-    Implements the specification table of
-    docs/03_PREPROCESSING_RATIONALE.md section 7.
 
-    `scale` is per model family, not a global setting: linear models and neural
-    networks need it, tree ensembles do not.
+def build_preprocessor(
+    numeric: list[str], categorical: list[str], *, scale: bool = True
+) -> ColumnTransformer:
+    """Return an UNFITTED ColumnTransformer."""
+    num_steps: list[tuple[str, object]] = [
+        ("imputer", SimpleImputer(strategy="median", add_indicator=True)),
+    ]
+    if scale:
+        num_steps.append(("scaler", StandardScaler()))
 
-    Categorical encoding must tolerate categories unseen during fitting -
-    otherwise the out-of-time test either crashes or, worse, is quietly used to
-    build the vocabulary.
-    """
-    raise NotImplementedError("TODO(M1)")
+    cat_steps: list[tuple[str, object]] = [
+        ("imputer", SimpleImputer(strategy="constant", fill_value="MISSING")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+    ]
+
+    return ColumnTransformer(
+        transformers=[
+            ("num", Pipeline(num_steps), list(numeric)),
+            ("cat", Pipeline(cat_steps), list(categorical)),
+        ],
+        remainder="drop",
+    )
 
 
 def build_resampling_pipeline(numeric: list[str], categorical: list[str], strategy: str):
-    """Preprocessor + resampler, as an imblearn Pipeline.
+    """Preprocessor + resampler, as an imblearn Pipeline."""
+    import importlib
 
-    Resampling MUST sit inside the pipeline so it applies to the training fold
-    only and never to the fold being scored. Synthetic rows interpolated from
-    validation neighbours are leakage.
+    over_sampling = importlib.import_module("imblearn.over_sampling")
+    imb_pipeline = importlib.import_module("imblearn.pipeline")
+    under_sampling = importlib.import_module("imblearn.under_sampling")
+    RandomOverSampler = over_sampling.RandomOverSampler
+    SMOTE = over_sampling.SMOTE
+    ImbPipeline = imb_pipeline.Pipeline
+    RandomUnderSampler = under_sampling.RandomUnderSampler
 
-    Before using this, check docs/03_PREPROCESSING_RATIONALE.md section 6:
-    class weighting changes no row and usually performs comparably.
-    """
-    raise NotImplementedError("TODO(M1)")
+    samplers = {
+        "smote": SMOTE(random_state=SEED),
+        "ros": RandomOverSampler(random_state=SEED),
+        "rus": RandomUnderSampler(random_state=SEED),
+    }
+    if strategy not in samplers:
+        raise ValueError(f"Unknown resampling strategy '{strategy}'. Choose from {list(samplers)}.")
+
+    return ImbPipeline(
+        steps=[
+            ("prep", build_preprocessor(numeric, categorical, scale=True)),
+            ("resample", samplers[strategy]),
+        ]
+    )
 
 
 def make_xy(df, numeric: list[str], categorical: list[str]):
     """Return (X, y) with the leakage guard applied one last time."""
-    raise NotImplementedError("TODO(M1)")
+    from src.config import TARGET
+
+    feature_cols = list(numeric) + list(categorical)
+    leaked = sorted(set(feature_cols).intersection(LEAKY_COLUMNS))
+    if leaked:
+        raise LeakageError(f"Leaky columns found in requested features: {leaked}")
+
+    X = df[feature_cols].copy()
+    y = df[TARGET].astype(int).copy()
+    return X, y

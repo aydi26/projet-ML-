@@ -2,8 +2,6 @@
 
 Enforces the row-wise / fitted contract of
 `docs/03_PREPROCESSING_RATIONALE.md` section 2.
-
-Remove `@pytest.mark.skip` as you implement `src/features/`.
 """
 
 from __future__ import annotations
@@ -11,16 +9,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-pytestmark = pytest.mark.skip(reason="TODO(M1): implement src/features/")
-
 
 def test_engineering_is_row_wise(toy_timeseries):
-    """THE contract test for src/features/engineering.py.
-
-    If transforming the frame in two halves differs from transforming it whole,
-    some transform depends on other rows — it is a *fitted* transform and
-    belongs inside the Pipeline, not here. Applied before the split, it leaks.
-    """
+    """THE contract test for src/features/engineering.py."""
     from src.features.engineering import engineer_features
 
     whole = engineer_features(toy_timeseries)
@@ -38,11 +29,7 @@ def test_engineering_is_row_wise(toy_timeseries):
 
 
 def test_percentage_strings_are_parsed(toy_timeseries):
-    """Since pandas 3.0 text columns use the `str` dtype, not `object`.
-
-    Code that branches on `dtype == object` silently turns every value into
-    NaN, which only surfaces much later as an imputer warning.
-    """
+    """Since pandas 3.0 text columns use the `str` dtype, not `object`."""
     from src.features.engineering import engineer_features
 
     out = engineer_features(toy_timeseries)
