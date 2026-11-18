@@ -44,15 +44,42 @@ chasing the third decimal of a score.
 | B11 | Limitations of v0.1 | Step 3.1 | P1 | | R | B09 | ☐ |
 | B12 | AutoML v0.2 — advanced algorithms | Step 3.2 | P1 | | R | B11 | ☐ |
 | B13 | AutoML v0.3 — ensemble | Step 3.5 | P1 | | R | B12 | ☐ |
-| B14 | Out-of-course algorithm + paper card | Step 3.6–3.7 | P1 | | A | B13 | ☐ |
-| B15 | AutoML v0.4 — implementation and comparison | Step 3.8 | P1 | | A | B14 | ☐ |
+| B14a | Algorithm card §1–3: choose the algorithm, read the paper, explain it | Step 3.6–3.7 | P1 | | A | — | ◐ |
+| B14b | Algorithm card §4: tie the choice to a measured limitation | Step 3.1 · 3.6 | P1 | | A | B13 | ☐ |
+| B15 | AutoML v0.4 — implementation and comparison | Step 3.8 | P1 | | A | B14b | ☐ |
+| B21 | `src/evaluation/` — metrics, calibration, diagnostics | criterion 4 · 6 | P1 | | A | — | ◑ |
 | B16 | 4–6 `PROMPT_LOG.md` entries (≥1 per member) | criterion 1 · 4 pts | P0 | | all | — | ☐ |
 | B17 | ≥4 `AI_AUDIT.md` entries (≥1 per member) | criterion 2 · 5 pts | P0 | | all | — | ☐ |
 | B18 | Report in English, LaTeX | criterion 4 · 2 pts + bonus | P1 | | all | B15 | ☐ |
 | B19 | Compliance check + archive | criterion 3 · 3 pts, −2 penalty | P0 | | all | B18 | ☐ |
 | B20 | Oral defense rehearsal, per module | Part B · 6 pts | P0 | | all | B15 | ☐ |
 
-*TODO — Fill estimates and owners, then re-sort by priority. Add your own items.*
+Status: ☐ not started · ◐ in progress · ◑ mostly done · ☑ done
+
+*TODO — Fill the effort estimates, then re-sort by priority. Add your own items.*
+
+### Note on B14, added 2026-11-18
+
+B14 was originally one blocked item. That was a modelling error: the two halves
+have different dependencies.
+
+- **B14a** (choose the algorithm, read the paper, explain the mechanism) depends
+  only on the task type, which was fixed at kick-off. It is unblocked from day one.
+- **B14b** (tie the choice to a *measured* limitation of v0.3) genuinely depends
+  on v0.3 existing, because Step 3.1 requires the motivation to be measured
+  rather than plausible.
+
+Splitting them lets module 4 work in parallel with the upstream chain instead of
+idling. Look for the same split elsewhere: an item is often only half-blocked.
+
+### Note on B21, added 2026-11-18
+
+`src/evaluation/` was missing from the backlog entirely. It depends only on
+`(y_true, y_prob)` — no dataset, no cohort, no split — so it is unblocked from
+day one and every later version needs it. `metrics.py`, `calibration.py` and the
+two pure functions of `diagnostics.py` are implemented and tested;
+`learning_curve`, `validation_curve` and `perturbation_test` need a fitted
+estimator and stay blocked on module 3.
 
 ---
 
