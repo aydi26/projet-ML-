@@ -1,6 +1,6 @@
 # CONTRIBUTIONS — Ownership Matrix
 
-**Group XX · ML-2026, ESILV · Major: Data & Artificial Intelligence**
+**Group 1 · ML-2026, ESILV · Major: Data & Artificial Intelligence**
 **Members: O · C · R · A**
 
 > Brief requirement: *"Clear Module Ownership: Divide the pipeline into 4 distinct

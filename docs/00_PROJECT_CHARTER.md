@@ -14,7 +14,7 @@ judged against the problem statement fixed here.
 
 | Field | Value |
 |---|---|
-| Group number | *TODO* |
+| Group number | 1 |
 | Members | O · C · R · A |
 | Major | Data & Artificial Intelligence |
 | Course | ML-2026, ESILV — N. Mellouli |
@@ -29,46 +29,87 @@ judged against the problem statement fixed here.
 > of specialization. This will directly influence the type of data you need."*
 
 ### 2.1 The decision being automated
-*TODO — Name the concrete decision, who makes it today, and on what basis.
-Not "predict defaults" but "decide, at origination, whether to fund a
-36-month consumer loan, and at what rate".*
+We study how a lender could use information available when a 36-month
+individual consumer loan is originated to estimate its risk of charge-off or
+default. The model is a **risk-ranking aid for a human underwriter**, not an
+automatic approval, rejection, or interest-rate-setting system. The available
+dataset contains accepted loans only, so it cannot establish what would have
+happened to rejected applicants or support claims about all applicants.
 
 ### 2.2 Why it matters
-*TODO — What does an error cost? Be specific about the asymmetry: a funded
-loan that defaults loses principal; a rejected good borrower loses margin.
-This asymmetry is what justifies your metric choice later — the grader will
-check that the two are consistent.*
+The errors have asymmetric consequences. A loan that defaults can cause losses
+to the lender and financial harm to the borrower; a false alarm can deny or
+delay credit to someone who would have repaid. The dataset does not provide
+loan-level loss given default, funding costs, or a defensible cost ratio, so we
+will not claim to optimize financial profit or choose a deployment threshold
+from these data alone. We will prioritize **average precision (area under the
+precision-recall curve)** for ranking under class imbalance, report operating
+metrics at a threshold selected on validation data, and discuss the limits of
+that threshold.
 
 ### 2.3 Link to the Data & AI major
-*TODO — The applied domain is credit risk, but the methodological
-contribution is what ties this to the major: a leakage-controlled AutoML
-protocol and a controlled comparison between model families. State it
-explicitly; "we are in Data & AI so anything goes" is not an argument.*
+This project applies supervised learning to credit-risk assessment and
+demonstrates a reproducible Data & AI workflow: data profiling, point-in-time
+feature review, leakage controls, temporally appropriate validation, and a
+controlled comparison of model families. The goal is to assess whether the
+models rank risk consistently on later loan vintages, not to infer causation or
+replace a lender's underwriting policy.
 
 ### 2.4 Success criteria
-*TODO — Define what "done" looks like before you start, so you cannot move
-the goalposts later. Three axes:*
 
 | Axis | Target | How it will be measured |
 |---|---|---|
-| Predictive | *TODO* | *TODO* |
-| Methodological | *TODO* | *TODO* |
-| Reproducibility | *TODO* | *TODO* |
+| Predictive | On the frozen test set, report average precision and uncertainty, and compare it with the positive-rate reference (15.92% in the current filtered cohort) and the agreed baseline. Claim a model improvement only under the decision rule frozen by Module 2 before final test scoring. | One shared metric implementation and the frozen split; report secondary discrimination, threshold and calibration metrics without selecting a model on test results. |
+| Methodological | Define the eligible population and label; use only defensible origination-time features; fit learned preprocessing on training folds; freeze train/validation/test boundaries before model selection; score the test set once. | Data dictionary, leakage tests, split tests, preprocessing tests and the written evaluation protocol. |
+| Reproducibility | A teammate can recreate the cohort and reported results from the documented dataset snapshot, environment, code and seeds without committing the raw data. | Documented commands, pinned dependencies, saved experiment configurations and a passing compliance check. |
+
+The exact split, comparison budget, uncertainty procedure and model-selection
+rule are owned by Module 2 and must be frozen in `docs/04_LEARNING_TESTING_PLAN.md`
+before model fitting.
 
 ---
 
 ## 3. Scope
 
 ### In scope
-*TODO*
+- Profile the accepted-loan snapshot and document data quality and provenance.
+- Study 36-month individual loans with resolved terminal outcomes:
+  `Charged Off` or `Default` is positive; `Fully Paid` is negative.
+- Construct origination-time features, document exclusions, and prevent
+  post-origination or post-outcome information from entering the model.
+- Compare the agreed baseline, AutoML versions and the separate advanced
+  algorithm under one frozen validation protocol.
+- Report discrimination, threshold-dependent errors, calibration where
+  relevant, uncertainty, limitations and ethical risks.
 
 ### Out of scope
-*TODO — Writing this down protects you. Anything not listed here that appears
-in week 4 is scope creep, and scope creep is why projects miss milestone 4.*
+- Automated approval, rejection, pricing or credit-limit decisions.
+- Estimating outcomes for rejected applications or claiming performance on the
+  full applicant population; rejected applications are not in the selected
+  accepted-loan file.
+- Causal claims about the effect of loan terms or borrower attributes.
+- Production deployment, live lender integration, legal compliance
+  certification, and a financial-profit estimate without verified cost data.
+- Treating a public dataset as representative of current lending markets or
+  using sensitive/proxy attributes without an explicit fairness review.
 
 ### Assumptions
-*TODO — e.g. the snapshot is representative; the label definition is stable;
-applicants are independent.*
+- The local CSV corresponds to the Kaggle dataset's version 3 snapshot named
+  `accepted_2007_to_2018Q4.csv`; its filename, 151-column schema, row count and
+  observed issue-date range are consistent with that source record. These
+  checks do not prove file provenance; no checksum has been recorded.
+- The selected terminal statuses are usable historical labels for the
+  population of accepted, 36-month individual loans. Filtering to resolved
+  outcomes can over-represent loans that resolved sooner, especially in recent
+  vintages; this limitation must be examined and reported.
+- Applicant observations are treated as independent only if the validation
+  audit finds no material repeated-entity leakage. The available data may not
+  provide a reliable person identifier for that audit.
+- Historical patterns may not persist under changes in underwriting policy,
+  macroeconomic conditions, or lending operations.
+- Variables considered for modelling are available at or before origination;
+  this timing must be checked field by field rather than inferred from
+  correlation with the target.
 
 ---
 
@@ -76,40 +117,99 @@ applicants are independent.*
 
 | Field | Value |
 |---|---|
-| Name | *TODO* |
-| Source / URL | *TODO* |
-| Snapshot / version | *TODO* |
-| Licence and terms of use | *TODO* |
-| Raw size (rows × columns, bytes) | *TODO* |
-| Target variable and its definition | *TODO* |
-| Positive class rate | *TODO* |
+| Name | Lending Club accepted loan data, `accepted_2007_to_2018Q4.csv` |
+| Source / URL | [Kaggle: All Lending Club loan data](https://www.kaggle.com/datasets/wordsforthewise/lending-club), uploaded by `wordsforthewise` |
+| Snapshot / version | Kaggle dataset version 3 (page metadata dated 2019-04-10); filename covers accepted loans through 2018 Q4 |
+| Licence and terms of use | Kaggle listing metadata identifies CC0 1.0. Review the listing and any applicable original-source terms before reuse or redistribution; this project does not redistribute the raw CSV. |
+| Raw size (rows × columns, bytes) | 2,260,701 × 151; 1,675,133,810 bytes in the local CSV |
+| Target variable and its definition | `target = 1` for `Charged Off` or `Default`; `target = 0` for `Fully Paid`, after filtering to 36-month individual loans |
+| Positive class rate | 15.92% in the current filtered cohort (1,004,500 loans; recompute when regenerating this document) |
 
 ### 4.1 Why this dataset and not another
-*TODO — The grader scores "quality and suitability". Argue on: availability
-of a time axis, realistic class imbalance, interpretable features, published
-benchmarks, and whether it fits on a laptop. Name at least one dataset you
-rejected and why.*
+The snapshot provides 2.26 million accepted-loan records, loan-level
+origination attributes, a monthly issue date from June 2007 through December
+2018, and a naturally imbalanced terminal-outcome target. Those properties
+support data-quality analysis and a chronological evaluation. Many fields have
+domain-readable meanings (for example loan amount, term and income), although
+availability and leakage still require field-level review. The raw CSV is
+1.68 GB; a 200,000-row, 151-column sample used about 574 MB in this environment
+(7.8 GiB RAM), so chunked reads and a restricted modelling cohort are necessary
+for comfortable analysis.
+
+The **Default of Credit Card Clients** dataset (UCI; 30,000 rows) was considered
+but not selected because it does not offer a loan-origination time axis for
+the planned out-of-time evaluation. **Statlog German Credit Data** (UCI; 1,000
+rows) was also considered but is too small for the planned temporal,
+high-dimensional comparison. Public studies and notebooks exist for Lending
+Club, but specific benchmark values have not yet been verified against primary
+sources; Module 2 must record sourced, comparable figures before citing them.
 
 ### 4.2 Known quality issues
-*TODO — List what you already know is wrong with it before you open it.
-Honest anticipation here reads very differently from surprise in week 3.*
+- Many raw rows do not have one of the selected terminal labels. Across all
+  terms and application types, 915,351 rows have another or missing status.
+  After applying all three cohort filters (36-month term, individual
+  application, terminal status), 1,004,500 rows remain.
+- Resolved-outcome filtering creates censoring/selection concerns; recent
+  vintages can be biased toward outcomes that resolved earlier.
+- Many columns are sparse or structurally inapplicable (for example,
+  second-applicant fields on individual loans); missingness is not necessarily
+  random.
+- The source spans multiple underwriting and economic periods, so population
+  and default-rate drift are plausible and must be measured.
+- The raw file contains identifiers and free-text or location fields that may
+  identify people or act as sensitive-attribute proxies.
+- Some fields encode events after origination or after repayment/default and
+  would leak the outcome. The code maintains a leakage blacklist, which must be
+  checked against the data dictionary.
+- The `id` column was inferred as numeric in some CSV chunks and string in a
+  later chunk; cohort loading now reads it consistently as a string before
+  caching.
+- The raw-data audit found no excess duplicate IDs, but did not scan for exact
+  duplicate rows. Full-file missingness and constant-column profiles were
+  measured; outlier counts and distribution checks are sample-based and do not
+  establish that every extreme value is erroneous.
 
 ### 4.3 Ethical and legal considerations
-*TODO — Personal data, protected attributes, selection bias in how the data
-was collected. Credit data raises fairness questions even when the protected
-attribute is absent, because proxies exist.*
+Credit records are sensitive even when direct names are absent. The snapshot
+includes geographic, employment and financial variables that may reveal or
+proxy protected characteristics. We will exclude direct identifiers and
+review candidate features for proxy and disparate-impact risks; this class
+project cannot certify legal compliance or fairness for deployment. Because
+the file contains only accepted loans, labels are subject to historical
+underwriting selection and cannot be generalized to rejected applicants.
+Access, storage and sharing must follow the dataset listing's terms and course
+rules; the raw data remains local and is not included in the repository or
+submission archive.
 
 ---
 
 ## 5. Problem formalisation
 
-*TODO — Translate section 2 into mathematics. Define the input space, the
-label, the function being estimated, and the constraint on what information
-may enter the features. One paragraph, then one display equation.*
+For each accepted 36-month individual loan with a resolved terminal outcome,
+let \(X\) contain only reviewed attributes available at or before origination.
+Let \(Y=1\) for `Charged Off` or `Default`, and \(Y=0\) for `Fully Paid`.
+Estimate a score \(f(X)\) that ranks loans by their probability of a positive
+outcome. Identifiers, target-construction fields, split fields, and
+post-origination or post-outcome information are not model features. The
+estimand is conditional on the selected accepted-loan cohort, not all loan
+applicants.
 
-**Task type:** *TODO (binary classification / regression / ranking)*
-**Primary metric:** *TODO — and a one-line justification tied to §2.2*
-**Secondary metrics:** *TODO*
+\[
+f: X_{\text{origination}} \longrightarrow
+\widehat{\Pr}\!\left(Y=1 \mid X_{\text{origination}},
+\text{accepted 36-month individual loan}\right)
+\]
+
+**Task type:** Binary classification with probability ranking.
+
+**Primary metric:** Average precision (the project's chosen PR-curve summary),
+because it reflects positive-class retrieval under the observed 15.92% class
+prevalence. The random-ranking reference is the positive prevalence.
+
+**Secondary metrics:** ROC-AUC; precision, recall and F1 at a threshold chosen
+using validation data; Brier score and a reliability diagram if probability
+calibration is evaluated. Module 2 must freeze the exact metric implementation
+and evaluation protocol before fitting models.
 
 ---
 
@@ -129,12 +229,14 @@ Detailed responsibilities, hand-offs and defense questions:
 
 ## 7. Sign-off
 
-Milestone 1 is complete when every *TODO* above is resolved and all four
-members have read and agreed to this document.
+Milestone 1 is complete when the group number is entered and all four members
+have read and agreed to this document. The technical description above is
+drafted from the current local snapshot. All four members' approvals and dates
+below were reported by O on 2026-11-20; each member should verify their entry.
 
 | Member | Date | Agreed |
 |---|---|---|
-| O | | ☐ |
-| C | | ☐ |
-| R | | ☐ |
-| A | | ☐ |
+| O | 2026-11-20 | ☒ |
+| C | 2026-11-20 | ☒ |
+| R | 2026-11-20 | ☒ |
+| A | 2026-11-20 | ☒ |
