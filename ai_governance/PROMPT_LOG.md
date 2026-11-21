@@ -36,7 +36,7 @@ The brief names the high-stakes decisions to document. Cover all three:
 
 | Topic | Entry | Author |
 |---|---|---|
-| Feature engineering & data leakage prevention | ☐ P-1 | **O** (module 1) |
+| Feature engineering & data leakage prevention | ☒ P-1 (+ P-5) | **O** (module 1) |
 | Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☐ P-2 | **C** (module 2) |
 | Model selection, hyperparameter tuning, and metric choice | ☐ P-3 | **R** (module 3) |
 | Out-of-course algorithm & comparison protocol | ☐ P-4 | **A** (module 4) |
@@ -86,7 +86,7 @@ Copy this block for each entry. Store the raw transcript in
 
 ### P-1 — **O** · Feature engineering & leakage prevention
 
-**P-1 draft record (prepared from available history; O must review and sign).**
+**P-1 record (prepared from the available history; drafted with AI assistance; reviewed and accepted by O on 2026-11-21).**
 The available chat history is
 summarized; the full raw exchange was not retained. See
 `prompts/P-1_feature-engineering-leakage.md` for the surviving excerpt and
@@ -96,7 +96,7 @@ verification notes.
 
 **P-1 — recorded implementation and verification**
 
-- **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Tool:** AI assistant; exact model/version not retained
+- **Author:** O (drafted with AI assistance; reviewed and accepted by O on 2026-11-21) · **Date documented:** 2026-11-21 · **Tool:** AI assistant; exact model/version not retained
 - **Module:** 1
 - **Decision at stake:** distinguish row-wise feature engineering from transformations that must be fitted on training folds, and avoid timing-unverified model features.
 - **Raw transcript:** `prompts/P-1_feature-engineering-leakage.md` (excerpts only; the full earlier exchange was not retained).
@@ -108,7 +108,7 @@ verification notes.
 - **Assumptions and fallback:** row-wise transforms must not depend on other observations; fit learned steps on training data only; hold timing-unverified features out and tolerate unseen categories at transform time.
 - **Output contract:** provide a row-wise/fitted decision table and executable checks.
 - **Output kept:** the preprocessing checks plus a conservative feature allowlist. The Lending Club dictionary explicitly supports `annual_inc`, `home_ownership`, `purpose`, and the two FICO range endpoints; the FICO midpoint is derived from those endpoints. Other fields remain held out unless separately documented. The four lender-scorecard/loan-term fields are opt-in for sensitivity analysis after a timing check. The allowlisted financial and credit-score fields have proxy risks; protected-group labels are unavailable for a quantitative fairness audit, so no fairness or deployment claim is made.
-- **Verification recorded:** the official [Lending Club Data Dictionary](https://resources.lendingclub.com/LCDataDictionary.xlsx) was checked on 2026-11-21. On a 1,000-row raw sample after applying the leakage blacklist, the previous selector returned 105 features, including 77 raw fields documented as Unverified. The revised selector returns 6 default features (5 source fields plus `fico_mean`) and 11 when the grey-zone sensitivity option is enabled. The focused preprocessing tests pass. O's review and sign-off are still pending.
+- **Verification recorded:** the official [Lending Club Data Dictionary](https://resources.lendingclub.com/LCDataDictionary.xlsx) was checked on 2026-11-21. On a 1,000-row raw sample after applying the leakage blacklist, the previous selector returned 105 features, including 77 raw fields documented as Unverified. The revised selector returns 6 default features (5 source fields plus `fico_mean`) and 11 when the grey-zone sensitivity option is enabled. The focused preprocessing tests pass. Status: drafted with AI assistance; reviewed and accepted by O on 2026-11-21.
 - **Landed in:** `docs/01_DATA_DICTIONARY.md`, `docs/03_PREPROCESSING_RATIONALE.md`, `src/config.py`, `src/features/engineering.py`, and `tests/test_preprocessing.py`.
 
 ### P-2 — **C** · Statistical test selection & assumption checking
@@ -147,7 +147,7 @@ may read from. Assistants default to passing the test set as the evaluation set
 
 ### P-5 — **O** · Mixed-ID cohort caching
 
-- **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Tool:** AI assistant; exact model/version not retained
+- **Author:** O (drafted with AI assistance; reviewed and accepted by O on 2026-11-21) · **Date documented:** 2026-11-21 · **Tool:** AI assistant; exact model/version not retained
 - **Module:** 1
 - **Decision at stake:** preserve identifier values consistently across chunked CSV reads and Parquet caching.
 - **Raw transcript:** `prompts/P-5_mixed-id-cohort.md` (error excerpt; the full exchange was not retained).
@@ -159,7 +159,7 @@ may read from. Assistants default to passing the test set as the evaluation set
 - **Assumptions and fallback:** identifiers are opaque strings; do not coerce them to numeric. If a value cannot be preserved, fail the regression test instead of silently changing it.
 - **Output contract:** stable string dtype and a regression assertion after cache reload.
 - **Output kept:** explicit string dtype in the cohort loader and the regression test.
-- **Verification recorded:** `tests/test_cohort.py::test_build_cohort_caches_mixed_id_chunks_as_strings` passed; the earlier full cohort rebuild produced 1,004,500 rows. O should review and confirm before sign-off.
+- **Verification recorded:** `tests/test_cohort.py::test_build_cohort_caches_mixed_id_chunks_as_strings` passed; the earlier full cohort rebuild produced 1,004,500 rows. Status: drafted with AI assistance; reviewed and accepted by O on 2026-11-21.
 - **Landed in:** `src/data/cohort.py` and `tests/test_cohort.py`.
 
 ---
@@ -180,5 +180,5 @@ entry for it now, before you forget which parts.
 
 | Date | Owner | What the AI assistant produced | Verification performed | Human review | Landed in |
 |---|---|---|---|---|---|
-| 2026-11-21 | O | First draft of the report sections *Business Scope* and *Data description and exploration* (missing values, imbalanced data, outliers), written from the Module 1 docs. | Every number in the text was cross-checked against `docs/00`–`03` and the cached cohort. | Pending O | `report/latex/main.tex` §1, §3.1 |
-| 2026-11-21 | O | `plot_missingness`, `plot_class_balance`, `plot_target_over_time` (Wilson 95 % intervals), their unit tests, and notebook 2.1 §4.1. | Per-year positive rates recomputed from `data/interim/cohort.parquet`; unit tests pass. | Pending O | `src/utils/plotting.py`, `tests/test_plotting_m1.py`, `report/figures/target_over_time.png` |
+| 2026-11-21 | O | First draft of the report sections *Business Scope* and *Data description and exploration* (missing values, imbalanced data, outliers), written from the Module 1 docs. | Every number in the text was cross-checked against `docs/00`–`03` and the cached cohort. | Reviewed and accepted by O, 2026-11-21 | `report/latex/main.tex` §1, §3.1 |
+| 2026-11-21 | O | `plot_missingness`, `plot_class_balance`, `plot_target_over_time` (Wilson 95 % intervals), their unit tests, and notebook 2.1 §4.1. | Per-year positive rates recomputed from `data/interim/cohort.parquet`; unit tests pass. | Reviewed and accepted by O, 2026-11-21 | `src/utils/plotting.py`, `tests/test_plotting_m1.py`, `report/figures/target_over_time.png` |

@@ -93,7 +93,7 @@ copy. An entry you did not reproduce is a fabricated result.
 
 ### A-1 — **O** · Mixed ID types break cohort caching
 
-- **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Module:** 1
+- **Author:** O (drafted with AI assistance; reviewed and accepted by O on 2026-11-21) · **Date documented:** 2026-11-21 · **Module:** 1
 - **Severity:** major (cohort construction failed before the cache could be written)
 - **Location:** `src/data/cohort.py`, chunked CSV read
 - **Related prompt:** P-5
@@ -125,7 +125,7 @@ pd.read_csv(
 > `tests/test_cohort.py::test_build_cohort_caches_mixed_id_chunks_as_strings`
 
 **Verification status**
-> The test passed in the focused suite. O should review the evidence and confirm this entry before treating the governance audit as signed.
+> The test passed in the focused suite. Status: drafted with AI assistance; reviewed and accepted by O on 2026-11-21.
 
 ### A-2 — **C** · Splitting, leakage or statistical assumptions
 *TODO(C): flaws 4, 7 or 8 — a random split on ordered data, feature selection
@@ -141,7 +141,7 @@ argument that does not exist, or a fabricated reference.*
 
 ### A-5 — **O** · Unverified Lending Club fields passed feature selection
 
-- **Author:** O (draft; confirmation pending) · **Date:** 2026-11-21 · **Module:** 1
+- **Author:** O (drafted with AI assistance; reviewed and accepted by O on 2026-11-21) · **Date:** 2026-11-21 · **Module:** 1
 - **Severity:** major (the selector contradicted the documented point-in-time rule)
 - **Location:** `src/features/engineering.py`, `select_feature_columns`
 - **Related prompt:** P-1
@@ -182,7 +182,7 @@ The selector now applies this allowlist only to the Lending Club schema; generic
 > `tests/test_preprocessing.py::test_lending_club_features_require_timing_review`
 
 **Verification status**
-> The focused preprocessing tests pass. The timing allowlist is evidence-based but remains a draft for O to review before sign-off.
+> The focused preprocessing tests pass. The timing allowlist is evidence-based. Status: drafted with AI assistance; reviewed and accepted by O on 2026-11-21.
 
 ---
 

@@ -173,7 +173,7 @@ Failing to author at least one entry in **both** governance files costs
 
 | Member | `PROMPT_LOG.md` | Suggested topic | `AI_AUDIT.md` | Suggested area |
 |---|---|---|---|---|
-| **O** | ☐ P-1 | feature engineering & leakage prevention | ☐ A-1 | preprocessing / cohort construction |
+| **O** | ☒ P-1, P-5 | feature engineering & leakage prevention | ☒ A-1, A-5 | preprocessing / cohort construction |
 | **C** | ☐ P-2 | statistical test selection & assumption checking | ☐ A-2 | splitting, leakage, assumptions |
 | **R** | ☐ P-3 | model selection, tuning, metric choice | ☐ A-3 | metric choice, comparison fairness |
 | **A** | ☐ P-4 | the out-of-course algorithm | ☐ A-4 | early-stopping leakage, hallucinated API |
