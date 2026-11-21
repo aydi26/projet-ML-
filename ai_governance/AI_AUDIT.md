@@ -96,7 +96,7 @@ copy. An entry you did not reproduce is a fabricated result.
 - **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Module:** 1
 - **Severity:** major (cohort construction failed before the cache could be written)
 - **Location:** `src/data/cohort.py`, chunked CSV read
-- **Related prompt:** P-1
+- **Related prompt:** P-5
 
 **What the AI produced**
 > The earlier cohort reader allowed pandas to infer the `id` dtype while reading chunks. The exact pre-fix source is not retained in Git history, so no verbatim flawed snippet is reproduced.
