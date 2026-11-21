@@ -115,7 +115,19 @@ META_COLUMNS: list[str] = [
     TARGET,
 ]
 
-# Available at origination, but encodes Lending Club's proprietary underwriting scorecard.
+# The official Lending Club field definitions explicitly place these fields at
+# registration, in the loan request, or at origination. Unverified fields are
+# held out until their timing can be established.
+ORIGINATION_COLUMNS: list[str] = [
+    "annual_inc",
+    "home_ownership",
+    "purpose",
+    "fico_range_low",
+    "fico_range_high",
+]
+
+# Underwriting/contract outputs that encode Lending Club's scorecard or loan
+# terms. Keep out of the default set; verify timing before a sensitivity run.
 GREY_ZONE_COLUMNS: list[str] = [
     "grade",
     "sub_grade",

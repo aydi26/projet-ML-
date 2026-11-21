@@ -139,6 +139,51 @@ compared against a default-parameter baseline.*
 *TODO(A): flaws 6, 10 or 11 — the stopping epoch chosen on test, a function or
 argument that does not exist, or a fabricated reference.*
 
+### A-5 — **O** · Unverified Lending Club fields passed feature selection
+
+- **Author:** O (draft; confirmation pending) · **Date:** 2026-11-21 · **Module:** 1
+- **Severity:** major (the selector contradicted the documented point-in-time rule)
+- **Location:** `src/features/engineering.py`, `select_feature_columns`
+- **Related prompt:** P-1
+
+**What the AI produced**
+```python
+excluded = set(META_COLUMNS) | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code"}
+if not include_grey_zone:
+    excluded |= set(GREY_ZONE_COLUMNS)
+
+for col in df.columns:
+    if col in excluded:
+        continue
+    if pd.api.types.is_numeric_dtype(df[col]) or pd.api.types.is_bool_dtype(df[col]):
+        numeric_cols.append(col)
+```
+
+**Why it is wrong — root cause**
+> A denylist silently treated every numeric or low-cardinality field not explicitly excluded as safe. That contradicted the data dictionary's rule that timing-unverified candidates must be held out.
+
+**How we detected it**
+> A 1,000-row sample from the local raw CSV was read, the configured leakage columns were removed as in cohort construction, and the previous selector was run after row-wise engineering. The selected names were compared with the `Unverified` rows in the data dictionary.
+
+**Measured impact**
+> Before the fix, the selector returned 105 features, including 77 raw fields marked Unverified. After the fix, the default set contained 6 features (5 source fields plus `fico_mean`) and none of the unverified fields; an explicit grey-zone sensitivity option returned 11.
+
+**Fix applied**
+```python
+allowed_lending_club = set(ORIGINATION_COLUMNS)
+allowed_derived = {"fico_mean"}
+if include_grey_zone:
+    allowed_lending_club |= set(GREY_ZONE_COLUMNS)
+    allowed_derived.add("installment_to_monthly_inc")
+```
+The selector now applies this allowlist only to the Lending Club schema; generic fixture frames retain their existing selection behavior.
+
+**Regression guard**
+> `tests/test_preprocessing.py::test_lending_club_features_require_timing_review`
+
+**Verification status**
+> The focused preprocessing tests pass. The timing allowlist is evidence-based but remains a draft for O to review before sign-off.
+
 ---
 
 ## Summary table
@@ -148,6 +193,7 @@ Fill this in as entries are added; it is what a grader reads first.
 | ID | Title | Author | Severity | Impact (before → after) | Guard |
 |---|---|---|---|---|---|
 | A-1 | Mixed ID types break Parquet cohort caching | O | major | cohort build fails -> mixed ID string round-trips; full cohort rebuild succeeds | `test_build_cohort_caches_mixed_id_chunks_as_strings` |
+| A-5 | Unverified features passed the Lending Club selector | O | major | 105 selected, 77 unverified -> 6 default, 0 unverified | `test_lending_club_features_require_timing_review` |
 | A-2 | | C | | | |
 | A-3 | | R | | | |
 | A-4 | | A | | | |

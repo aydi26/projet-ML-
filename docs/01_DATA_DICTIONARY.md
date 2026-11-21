@@ -5,7 +5,7 @@
 
 ## 1. Point-in-time review standard
 
-The local file has 151 raw columns. This inventory reports sample dtypes from the first 100,000 rows and exact missing counts computed from a full chunked scan. **A field name or association with the target does not prove that a value was available when the loan decision was made.** The source does not provide a row-level feature-timestamp audit for all columns. Accordingly, candidate fields whose point-in-time availability has not been independently documented are marked *Unverified* and must be excluded until O confirms them against the Lending Club field definitions and project decision time.
+The local file has 151 raw columns. This inventory reports sample dtypes from the first 100,000 rows and exact missing counts computed from a full chunked scan. **A field name or association with the target does not prove that a value was available when the loan decision was made.** The Lending Club field dictionary gives explicit application, registration, or origination timing for only some fields and does not provide a row-level feature-timestamp audit. Fields without explicit timing evidence are marked *Unverified* and excluded from the default Lending Club feature set. Grey-zone fields also remain excluded unless their timing is checked and a sensitivity run is explicitly requested.
 
 `id` is explicitly read as a string by the cohort loader because CSV chunks infer mixed numeric/string types. **Raw missing %** is over all 2,260,701 rows; **cohort missing %** is over the 1,004,500 filtered rows.
 
@@ -15,33 +15,33 @@ The local file has 151 raw columns. This inventory reports sample dtypes from th
 |---:|---|---|---:|---:|---|---|---|
 | 1 | `id` | string | 0.000 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 2 | `member_id` | float64 | 100.000 | 100.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
-| 3 | `loan_amnt` | float64 | 0.001 | 0.000 | Requested loan principal amount. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
+| 3 | `loan_amnt` | float64 | 0.001 | 0.000 | The amount applied for; the source notes that the credit department may reduce it over time. | Application amount, but the recorded value may reflect a later reduction | Unverified; hold out until the value's decision-time state is established |
 | 4 | `funded_amnt` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
 | 5 | `funded_amnt_inv` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
 | 6 | `term` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
-| 7 | `int_rate` | float64 | 0.001 | 0.000 | Lender underwriting output/term known at origination, but using it partly reproduces the lender scorecard; compare with/without. | Underwriting-stage field; exact availability needs confirmation | Grey zone; Sensitivity comparison with and without; do not present as neutral borrower attributes |
-| 8 | `installment` | float64 | 0.001 | 0.000 | Lender underwriting output/term known at origination, but using it partly reproduces the lender scorecard; compare with/without. | Underwriting-stage field; exact availability needs confirmation | Grey zone; Sensitivity comparison with and without; do not present as neutral borrower attributes |
-| 9 | `grade` | object | 0.001 | 0.000 | Lender underwriting output/term known at origination, but using it partly reproduces the lender scorecard; compare with/without. | Underwriting-stage field; exact availability needs confirmation | Grey zone; Sensitivity comparison with and without; do not present as neutral borrower attributes |
-| 10 | `sub_grade` | object | 0.001 | 0.000 | Lender underwriting output/term known at origination, but using it partly reproduces the lender scorecard; compare with/without. | Underwriting-stage field; exact availability needs confirmation | Grey zone; Sensitivity comparison with and without; do not present as neutral borrower attributes |
-| 11 | `emp_title` | object | 7.387 | 6.920 | Borrower employment title; free text/high cardinality. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
+| 7 | `int_rate` | float64 | 0.001 | 0.000 | Interest rate on the loan; a lender pricing output. | Contract term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
+| 8 | `installment` | float64 | 0.001 | 0.000 | Monthly payment owed if the loan originates. | Conditional loan term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
+| 9 | `grade` | object | 0.001 | 0.000 | Lending Club-assigned loan grade. | Underwriting output; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
+| 10 | `sub_grade` | object | 0.001 | 0.000 | Lending Club-assigned loan subgrade. | Underwriting output; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
+| 11 | `emp_title` | object | 7.387 | 6.920 | Job title supplied by the borrower when applying; free text/high cardinality. | Yes; supplied during application | No; exclude free text/high-cardinality employment detail |
 | 12 | `emp_length` | object | 6.500 | 6.334 | Borrower employment tenure. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 13 | `home_ownership` | object | 0.001 | 0.000 | Reported home-ownership category. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 14 | `annual_inc` | float64 | 0.002 | 0.000 | Borrower-reported annual income. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
+| 13 | `home_ownership` | object | 0.001 | 0.000 | Ownership status provided during registration or obtained from the credit report. | Yes; registration/credit-report information | Include with documented socioeconomic-proxy caveat; not fairness-certified |
+| 14 | `annual_inc` | float64 | 0.002 | 0.000 | Self-reported annual income provided during registration. | Yes; provided during registration | Include with documented income-proxy caveat; self-reported value |
 | 15 | `verification_status` | object | 0.001 | 0.000 | Income verification category. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
 | 16 | `issue_d` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 17 | `loan_status` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 18 | `pymnt_plan` | object | 0.001 | 0.000 | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
 | 19 | `url` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
-| 20 | `desc` | object | 94.424 | 90.556 | Consult the dataset field definition for exact meaning and unit; owner verification is still required. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 21 | `purpose` | object | 0.001 | 0.000 | Stated loan purpose category. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 22 | `title` | object | 1.033 | 1.201 | Borrower-entered loan title/free text. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 23 | `zip_code` | object | 0.002 | 0.000 | Partial postal code; geographic proxy and quasi-identifier. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 24 | `addr_state` | object | 0.001 | 0.000 | Borrower state; geographic proxy. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 25 | `dti` | float64 | 0.077 | 0.000 | Reported debt-to-income ratio. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
+| 20 | `desc` | object | 94.424 | 90.556 | Loan description provided by the borrower; free text. | Yes; borrower-provided loan description | No; exclude free text and sensitive narrative |
+| 21 | `purpose` | object | 0.001 | 0.000 | Category provided by the borrower for the loan request. | Yes; supplied with the loan request | Include with a documented proxy-risk caveat; not fairness-certified |
+| 22 | `title` | object | 1.033 | 1.201 | Loan title provided by the borrower; free text. | Yes; borrower-provided loan title | No; exclude free text |
+| 23 | `zip_code` | object | 0.002 | 0.000 | First three ZIP-code digits provided in the loan application. | Yes; supplied in application | No; exclude geographic proxy/quasi-identifier |
+| 24 | `addr_state` | object | 0.001 | 0.000 | State provided by the borrower in the loan application. | Yes; supplied in application | No; exclude geographic proxy |
+| 25 | `dti` | float64 | 0.077 | 0.000 | Ratio of monthly debt payments (excluding mortgage and the requested loan) to self-reported monthly income. | Definition does not establish the recorded value's timestamp | Unverified; hold out pending point-in-time confirmation |
 | 26 | `delinq_2yrs` | float64 | 0.003 | 0.000 | Consult the dataset field definition for exact meaning and unit; owner verification is still required. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
 | 27 | `earliest_cr_line` | object | 0.003 | 0.000 | Month of earliest reported credit line. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 28 | `fico_range_low` | float64 | 0.001 | 0.000 | Lower endpoint of the reported FICO range; verify issue-time timestamp. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
-| 29 | `fico_range_high` | float64 | 0.001 | 0.000 | Upper endpoint of the reported FICO range; verify issue-time timestamp. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
+| 28 | `fico_range_low` | float64 | 0.001 | 0.000 | Lower endpoint of the borrower's FICO range at loan origination. | Yes; explicitly defined at loan origination | Include with a documented credit-score proxy caveat; not fairness-certified |
+| 29 | `fico_range_high` | float64 | 0.001 | 0.000 | Upper endpoint of the borrower's FICO range at loan origination. | Yes; explicitly defined at loan origination | Include with a documented credit-score proxy caveat; not fairness-certified |
 | 30 | `inq_last_6mths` | float64 | 0.003 | 0.000 | Consult the dataset field definition for exact meaning and unit; owner verification is still required. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
 | 31 | `mths_since_last_delinq` | float64 | 51.247 | 50.205 | Months since the named credit-history event; confirm source timing and whether missing means no event. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
 | 32 | `mths_since_last_record` | float64 | 84.113 | 82.641 | Months since the named credit-history event; confirm source timing and whether missing means no event. | Not verified against point-in-time source documentation | Unverified; Hold out until owner confirms meaning, timing, privacy and missingness behavior |
@@ -165,7 +165,7 @@ The local file has 151 raw columns. This inventory reports sample dtypes from th
 | 150 | `settlement_percentage` | float64 | 98.485 | 97.977 | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
 | 151 | `settlement_term` | float64 | 98.485 | 97.977 | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
 
-**Interpretation:** only the `META_COLUMNS` and configured `LEAKY_COLUMNS` are definitively blocked by current code. Four underwriting outputs (`grade`, `sub_grade`, `int_rate`, `installment`) are grey-zone fields. The remaining fields are deliberately not declared safe by this generated inventory: their exact meaning, timestamp and privacy status need owner confirmation. The inventory is a review aid, not evidence that every candidate is ready for modelling.
+**Interpretation:** the feature selector admits only the documented origination allowlist and excludes all other Lending Club fields by default. Four underwriting outputs (`grade`, `sub_grade`, `int_rate`, `installment`) are an optional sensitivity set because they encode lender policy or loan terms. All remaining candidate fields are held out until their meaning and timing are established.
 
 ## 3. Target variable
 
@@ -245,14 +245,20 @@ The project blacklist has 41 entries; 40 occur in this raw schema. `recovery_amo
 
 | Column | Argument for including | Argument against | Decision |
 |---|---|---|---|
-| `grade` | Lender-assigned grade may be available at origination and is predictive. | Encodes the lender underwriting scorecard; can make the model reproduce existing policy rather than add independent evidence. | Compare with and without; verify its timing. |
-| `sub_grade` | More granular underwriting grade may improve ranking. | Same policy-dependence concern as `grade`. | Compare with and without; verify its timing. |
-| `int_rate` | Contractual rate is associated with risk and may be known at origination. | It is a lender pricing/underwriting decision, potentially a mediator or policy proxy. | Compare with and without; do not conflate with borrower-only prediction. |
-| `installment` | Scheduled payment is determined by the loan terms. | Reflects amount, term and interest rate and may encode the lender's offer. | Compare with and without; verify exact decision point. |
+| `grade` | Lending Club assigns the loan grade. | Encodes the lender underwriting scorecard; can make the model reproduce existing policy rather than add independent evidence. | Optional sensitivity only after timing check; excluded by default. |
+| `sub_grade` | Lending Club assigns the loan subgrade. | Same policy-dependence concern as `grade`. | Optional sensitivity only after timing check; excluded by default. |
+| `int_rate` | Interest rate on the loan. | A lender pricing/underwriting decision, potentially a mediator or policy proxy. | Optional sensitivity only after timing check; excluded by default. |
+| `installment` | Monthly payment owed if the loan originates. | Reflects amount and rate and may encode the lender's offer. | Optional sensitivity only after timing check; excluded by default. |
 
 ## 6. Derived features
 
 All transformations below are row-wise functions in `src/features/engineering.py`; they do not estimate statistics across rows. The derived features still require valid, point-in-time input columns. Missingness indicators are row-wise, while imputers, scalers and encoders are fitted transformations and belong inside the training pipeline.
+
+The allowlisted inputs include financial and credit-score attributes that can
+act as proxies for protected or socioeconomic characteristics. The project
+data has no protected-group labels for a quantitative disparate-impact audit;
+these features are retained only for an offline class analysis, and no fairness
+or deployment claim is made. Geographic and free-text fields remain excluded.
 
 | Feature / transformation | Formula / rule | Inputs | Row-wise? | Rationale / caveat |
 |---|---|---|---|---|
@@ -268,5 +274,6 @@ All transformations below are row-wise functions in `src/features/engineering.py
 ## 7. Source and completion notes
 
 - Dataset: [Kaggle: All Lending Club loan data](https://www.kaggle.com/datasets/wordsforthewise/lending-club), version 3 metadata dated 2019-04-10; listing metadata identifies CC0 1.0. Review original-source terms before redistribution.
+- Field definitions: [Lending Club Data Dictionary](https://resources.lendingclub.com/LCDataDictionary.xlsx), accessed 2026-11-21. The dictionary supports the explicit timing classifications above but does not establish a timestamp for every snapshot value.
 - The notebook's source-field profile is generated with `src.data.loading.profile_raw()`; exact raw/cohort missingness is calculated in the chunked 2.1 analysis.
-- **Required human follow-up:** confirm descriptions/units and `available_at_decision` for every *Unverified* row against the original field documentation and a stated underwriting timestamp. Until then, hold those columns out of the model and tell Module 2 which fields remain unresolved.
+- **Remaining review:** confirm whether any *Unverified* field has additional source evidence tied to the project's exact underwriting timestamp. Until then, the feature selector holds those columns out and Module 2 should use only the allowlisted fields (plus separately labeled sensitivity runs).

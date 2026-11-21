@@ -10,7 +10,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.config import GREY_ZONE_COLUMNS, LEAKY_COLUMNS, META_COLUMNS
+from src.config import (
+    GREY_ZONE_COLUMNS,
+    LEAKY_COLUMNS,
+    META_COLUMNS,
+    ORIGINATION_COLUMNS,
+)
 from src.validation.leakage import LeakageError
 
 
@@ -80,16 +85,35 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 def select_feature_columns(
     df: pd.DataFrame,
     *,
-    include_grey_zone: bool = True,
+    include_grey_zone: bool = False,
     max_cardinality: int = 60,
 ) -> tuple[list[str], list[str]]:
     """Return (numeric_columns, categorical_columns) for modelling.
 
     Raises LeakageError if any `config.LEAKY_COLUMNS` entry is present in `df`.
+    Lending Club frames are restricted to the documented origination allowlist;
+    scorecard and loan-term fields require an explicit sensitivity opt-in.
     """
     present_leaky = sorted(set(df.columns).intersection(LEAKY_COLUMNS))
     if present_leaky:
         raise LeakageError(f"Blacklisted leaky columns present in frame: {present_leaky}")
+
+    lending_club_markers = {
+        "application_type",
+        "funded_amnt",
+        "grade",
+        "issue_d",
+        "loan_amnt",
+        "loan_status",
+        "member_id",
+        "term",
+    }
+    is_lending_club = bool(lending_club_markers.intersection(df.columns))
+    allowed_lending_club = set(ORIGINATION_COLUMNS)
+    allowed_derived = {"fico_mean"}
+    if include_grey_zone:
+        allowed_lending_club |= set(GREY_ZONE_COLUMNS)
+        allowed_derived.add("installment_to_monthly_inc")
 
     excluded = set(META_COLUMNS) | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code"}
     if not include_grey_zone:
@@ -100,6 +124,12 @@ def select_feature_columns(
 
     for col in df.columns:
         if col in excluded:
+            continue
+        if (
+            is_lending_club
+            and col not in allowed_lending_club
+            and col not in allowed_derived
+        ):
             continue
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             continue
