@@ -175,3 +175,10 @@ analysis — must appear here. Disclosure costs nothing: generative tools are
 
 If any part of this repository's structure or tooling was AI-assisted, add an
 entry for it now, before you forget which parts.
+
+### Disclosed AI-assisted work (not counted as P-entries)
+
+| Date | Owner | What the AI assistant produced | Verification performed | Human review | Landed in |
+|---|---|---|---|---|---|
+| 2026-11-21 | O | First draft of the report sections *Business Scope* and *Data description and exploration* (missing values, imbalanced data, outliers), written from the Module 1 docs. | Every number in the text was cross-checked against `docs/00`–`03` and the cached cohort. | Pending O | `report/latex/main.tex` §1, §3.1 |
+| 2026-11-21 | O | `plot_missingness`, `plot_class_balance`, `plot_target_over_time` (Wilson 95 % intervals), their unit tests, and notebook 2.1 §4.1. | Per-year positive rates recomputed from `data/interim/cohort.parquet`; unit tests pass. | Pending O | `src/utils/plotting.py`, `tests/test_plotting_m1.py`, `report/figures/target_over_time.png` |

@@ -159,7 +159,7 @@ Update as you go. An honest, slightly uneven table beats a suspiciously perfect 
 
 | Member | Module | Commits | PRs reviewed | Approx. hours | Main contributions |
 |---|---|---|---|---|---|
-| O | 1 | | | | |
+| O | 1 | 8 | | | Cohort construction and filter audit; data dictionary with point-in-time review; data-quality report; preprocessing rationale and allowlist-based feature selection; notebooks 1.1, 2.1, 2.2; Module 1 figures and report sections (Business Scope, Data description) |
 | C | 2 | | | | |
 | R | 3 | | | | |
 | A | 4 | | | | |
