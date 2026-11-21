@@ -1,6 +1,6 @@
 # AI_AUDIT — Catch & Correct Report
 
-**Group XX · ML-2026, ESILV**
+**Group 1 · ML-2026, ESILV**
 Criterion 2 — **5 points**. Required: **≥ 4 substantive flaws, minimum 1 per student.**
 
 ---
@@ -91,9 +91,41 @@ copy. An entry you did not reproduce is a fabricated result.
 
 ## Entries
 
-### A-1 — **O** · Preprocessing or cohort construction
-*TODO(O): flaws 1, 2 or 12 — a transformer fitted before the split, resampling
-outside the fold, or a cohort filter that introduces survivorship bias.*
+### A-1 — **O** · Mixed ID types break cohort caching
+
+- **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Module:** 1
+- **Severity:** major (cohort construction failed before the cache could be written)
+- **Location:** `src/data/cohort.py`, chunked CSV read
+- **Related prompt:** P-1
+
+**What the AI produced**
+> The earlier cohort reader allowed pandas to infer the `id` dtype while reading chunks. The exact pre-fix source is not retained in Git history, so no verbatim flawed snippet is reproduced.
+
+**Why it is wrong — root cause**
+> A CSV chunk with numeric-looking IDs was inferred as integer, while a later chunk contained a string ID. The resulting mixed-type column could not be consistently converted to Parquet's integer type.
+
+**How we detected it**
+> O ran the cohort command and reported PyArrow's `ArrowInvalid`: it could not convert `'39310118'` from string to `int64` in column `id`.
+
+**Measured impact**
+> Before the fix, cohort construction failed during Parquet caching. After reading `id` as pandas string dtype, the synthetic regression case preserved the late string ID through the Parquet round-trip; the full cohort rebuild succeeded with 1,004,500 rows.
+
+**Fix applied**
+```python
+pd.read_csv(
+    _raw_path(),
+    usecols=usecols,
+    dtype={"id": "string"},
+    chunksize=200_000,
+    low_memory=False,
+)
+```
+
+**Regression guard**
+> `tests/test_cohort.py::test_build_cohort_caches_mixed_id_chunks_as_strings`
+
+**Verification status**
+> The test passed in the focused suite. O should review the evidence and confirm this entry before treating the governance audit as signed.
 
 ### A-2 — **C** · Splitting, leakage or statistical assumptions
 *TODO(C): flaws 4, 7 or 8 — a random split on ordered data, feature selection
@@ -115,7 +147,7 @@ Fill this in as entries are added; it is what a grader reads first.
 
 | ID | Title | Author | Severity | Impact (before → after) | Guard |
 |---|---|---|---|---|---|
-| A-1 | | O | | | |
+| A-1 | Mixed ID types break Parquet cohort caching | O | major | cohort build fails -> mixed ID string round-trips; full cohort rebuild succeeds | `test_build_cohort_caches_mixed_id_chunks_as_strings` |
 | A-2 | | C | | | |
 | A-3 | | R | | | |
 | A-4 | | A | | | |

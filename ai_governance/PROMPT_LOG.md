@@ -1,6 +1,6 @@
 # PROMPT_LOG — Constrained AI Interactions
 
-**Group XX · ML-2026, ESILV**
+**Group 1 · ML-2026, ESILV**
 Criterion 1 — **4 points**. Required: **4–6 entries, minimum 1 per student.**
 
 ---
@@ -86,7 +86,11 @@ Copy this block for each entry. Store the raw transcript in
 
 ### P-1 — **O** · Feature engineering & leakage prevention
 
-*TODO(O): write this entry using the template above.*
+**P-1 draft record (prepared from available history; O must review and sign).**
+The available chat history is
+summarized; the full raw exchange was not retained. See
+`prompts/P-1_feature-engineering-leakage.md` for the surviving excerpt and
+verification notes.
 
 Constrain the prompt with the full column schema, state explicitly which columns
 are recorded **after** the outcome is known, and require the assistant to
@@ -95,6 +99,23 @@ classification yourself — that judgement is what the grader is testing, and it
 is the one an assistant gets wrong.
 
 ---
+
+**P-1 — recorded implementation and verification**
+
+- **Author:** O (draft; confirmation pending) · **Date documented:** 2026-11-21 · **Tool:** AI assistant; exact model/version not retained
+- **Module:** 1
+- **Decision at stake:** distinguish row-wise feature engineering from transformations that must be fitted on training folds, and avoid timing-unverified model features.
+- **Raw transcript:** `prompts/P-1_feature-engineering-leakage.md` (excerpts only; the full earlier exchange was not retained).
+- **Bare prompt:** "fix the notebook you know already my tasks"
+- **What was missing:** the initial request did not specify the schema, decision-time boundary, or leakage tests. The resulting data inventory therefore does not certify candidate-field timing; those fields remain Unverified.
+- **Constrained request applied:** classify transformations as row-wise or fitted; fit imputation, scaling, encoder vocabulary, selection, and resampling inside training folds; do not infer decision-time availability from names or correlations; test batch invariance, unfitted state, and unseen categories.
+- **Schema:** Lending Club raw CSV, 2,260,701 rows × 151 columns; filtered cohort 1,004,500 rows.
+- **Leakage boundary:** exclude identifiers, target/split fields, post-outcome fields, and features without verified decision-time availability.
+- **Assumptions and fallback:** row-wise transforms must not depend on other observations; fit learned steps on training data only; hold timing-unverified features out and tolerate unseen categories at transform time.
+- **Output contract:** provide a row-wise/fitted decision table and executable checks.
+- **Output kept:** the preprocessing decision table and executable checks in notebook 2.2. Timing-unverified fields remain held out, not approved by the AI output.
+- **Verification recorded:** notebook execution showed whole-frame engineering equals batched engineering, the preprocessor is unfitted before training, and a later-only category transforms successfully. The focused project test run passed 35 tests. O still needs to inspect and sign off on the field-by-field timing decisions.
+- **Landed in:** `notebooks/step2_standard_solutions/2.2_preprocessing.ipynb`, `docs/03_PREPROCESSING_RATIONALE.md`, `src/features/engineering.py`, `src/features/preprocessing.py`, and `tests/test_preprocessing.py`.
 
 ### P-2 — **C** · Statistical test selection & assumption checking
 
