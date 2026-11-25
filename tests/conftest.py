@@ -59,5 +59,5 @@ def toy_timeseries() -> pd.DataFrame:
 def toy_leaky(toy_timeseries: pd.DataFrame) -> pd.DataFrame:
     """The same frame plus a column recorded after the outcome."""
     df = toy_timeseries.copy()
-    df["recovery_amount"] = df["target"] * df["amount"] * 0.3
+    df["recoveries"] = df["target"] * df["amount"] * 0.3
     return df

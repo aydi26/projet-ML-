@@ -14,7 +14,7 @@ def test_build_cohort_caches_mixed_id_chunks_as_strings(tmp_path, monkeypatch):
             "term": [" 36 months"] * len(ids),
             "application_type": ["Individual"] * len(ids),
             "loan_status": ["Fully Paid"] * len(ids),
-            "issue_d": ["Oct-2016"] * len(ids),
+            "issue_d": ["Oct-2014"] * len(ids),
         }
     ).to_csv(raw_path, index=False)
 

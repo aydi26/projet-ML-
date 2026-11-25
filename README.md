@@ -1,12 +1,12 @@
-# ML-2026 Project — Group XX
+# ML-2026 Project — Group 1
 
 **ESILV · Machine Learning 2026 · N. Mellouli · Major: Data & Artificial Intelligence**
 
 | | |
 |---|---|
-| **Topic** | *TODO — see `docs/00_PROJECT_CHARTER.md`* |
-| **Dataset** | *TODO* |
-| **Team** | O · C · R · A |
+| **Topic** | Credit-risk scoring: predicting default at origination on 36-month consumer loans |
+| **Dataset** | Lending Club accepted loans 2007–2018Q4 — cohort of 589,249 matured 36-month individual loans, 14.03 % default |
+| **Team** | Oussama (1) · Clément (2) · Richard (3) · Adrian (4) |
 | **Deadline** | Milestone 4 — see `docs/MILESTONES.md` |
 
 ---
@@ -57,7 +57,8 @@ notebooks/            step1_kickoff · step2_standard_solutions
 src/                  data · features · validation · models · automl
                       · evaluation · utils
 experiments/          configs/ (committed) · results/ (gitignored)
-tests/                leakage, splits, preprocessing, metrics, compliance
+tests/                leakage, splits, preprocessing, metrics, baseline, cohort,
+                      plotting, reproducibility, compliance
 report/               latex/ · figures/ · Report_Group_XX.pdf
 ai_governance/        CONTRIBUTIONS · PROMPT_LOG · AI_AUDIT · prompts/
 scripts/              download_data · run_automl · make_submission

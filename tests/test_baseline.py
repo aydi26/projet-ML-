@@ -24,8 +24,8 @@ def test_baseline_rejects_blacklisted_features():
     from src.validation.leakage import LeakageError
     from src.models.baseline import build_baseline
 
-    with pytest.raises(LeakageError, match="recovery_amount"):
-        build_baseline(["recovery_amount"], [])
+    with pytest.raises(LeakageError, match="recoveries"):
+        build_baseline(["recoveries"], [])
 
 
 def test_trivial_baselines_fit_on_train_and_predict(toy_timeseries):

@@ -16,8 +16,8 @@ The local file has 151 raw columns. This inventory reports sample dtypes from th
 | 1 | `id` | string | 0.000 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 2 | `member_id` | float64 | 100.000 | 100.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 3 | `loan_amnt` | float64 | 0.001 | 0.000 | The amount applied for; the source notes that the credit department may reduce it over time. | Application amount, but the recorded value may reflect a later reduction | Unverified; hold out until the value's decision-time state is established |
-| 4 | `funded_amnt` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
-| 5 | `funded_amnt_inv` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
+| 4 | `funded_amnt` | float64 | 0.001 | 0.000 | Committed at listing, before `issue_d`; equal to `loan_amnt` on 100% of sampled rows. Dropped as REDUNDANT with `loan_amnt`, not as leakage. | At origination | Yes, but excluded: redundant |
+| 5 | `funded_amnt_inv` | float64 | 0.001 | 0.000 | Committed at listing, before `issue_d`; equal to `loan_amnt` on 100% of sampled rows. Dropped as REDUNDANT with `loan_amnt`, not as leakage. | At origination | Yes, but excluded: redundant |
 | 6 | `term` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 7 | `int_rate` | float64 | 0.001 | 0.000 | Interest rate on the loan; a lender pricing output. | Contract term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
 | 8 | `installment` | float64 | 0.001 | 0.000 | Monthly payment owed if the loan originates. | Conditional loan term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
@@ -195,11 +195,11 @@ target = 1 if loan_status in {"Charged Off", "Default"} else 0
 
 ## 4. Configured columns excluded for leakage
 
-The project blacklist has 41 entries; 40 occur in this raw schema. `recovery_amount` is a synthetic leakage-test field and is not in this dataset. Their exclusion is a project point-in-time rule; challenge it only with field-definition evidence, not because a column improves a score.
+The project blacklist has 38 entries and **every one of them occurs in this raw schema**, asserted by `tests/test_leakage.py::test_blacklist_names_exist_in_the_raw_schema` — a misspelled entry protects nothing. The synthetic test name `recovery_amount` now lives in `FIXTURE_LEAKY_COLUMNS`, and `funded_amnt`/`funded_amnt_inv` moved to `REDUNDANT_COLUMNS` because they are known at origination and merely duplicate `loan_amnt`. Their exclusion is a project point-in-time rule; challenge it only with field-definition evidence, not because a column improves a score.
 
 | Column | Why it is excluded |
 |---|---|
-| `recovery_amount` | Configured in the project post-origination leakage blacklist; verify the field definition before any future change. |
+
 | `recoveries` | Recovery/collection amount is observed after charge-off/default. |
 | `collection_recovery_fee` | Recovery/collection amount is observed after charge-off/default. |
 | `total_pymnt` | Payment stream or payment timing observed after origination; reveals subsequent loan performance. |
@@ -215,8 +215,8 @@ The project blacklist has 41 entries; 40 occur in this raw schema. `recovery_amo
 | `last_fico_range_low` | Updated credit-pull/FICO information may be recorded after origination and after performance changes. |
 | `out_prncp` | Outstanding principal evolves after payments begin; not fixed at origination. |
 | `out_prncp_inv` | Outstanding principal evolves after payments begin; not fixed at origination. |
-| `funded_amnt` | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. |
-| `funded_amnt_inv` | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. |
+
+
 | `debt_settlement_flag` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |
 | `debt_settlement_flag_date` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |
 | `settlement_status` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |

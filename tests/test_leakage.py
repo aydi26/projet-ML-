@@ -32,8 +32,29 @@ def test_blacklist_entries_exist_in_the_data(toy_leaky):
     """The synthetic post-outcome fixture must be represented in the blacklist."""
     from src.config import LEAKY_COLUMNS
 
-    assert "recovery_amount" in LEAKY_COLUMNS
-    assert "recovery_amount" in toy_leaky.columns
+    assert "recoveries" in LEAKY_COLUMNS
+    assert "recoveries" in toy_leaky.columns
+
+
+def test_blacklist_names_exist_in_the_raw_schema():
+    """Every blacklist entry must name a real column.
+
+    A misspelled entry silently protects nothing: the guard looks for a column
+    that can never be present, and the real post-outcome column sails through.
+    """
+    import pytest
+
+    from src.config import LEAKY_COLUMNS
+
+    try:
+        from src.data.loading import raw_columns
+
+        header = set(raw_columns())
+    except FileNotFoundError:
+        pytest.skip("raw snapshot not downloaded")
+
+    unknown = sorted(set(LEAKY_COLUMNS) - header)
+    assert not unknown, f"blacklist names absent from the raw schema: {unknown}"
 
 
 # --- Vector 2: temporal leakage --------------------------------------------
@@ -113,5 +134,5 @@ def test_leakage_report_lists_blacklisted_columns(toy_leaky):
     from src.validation.leakage import leakage_report
 
     report = leakage_report(toy_leaky)
-    assert report["column"].tolist() == ["recovery_amount"]
+    assert report["column"].tolist() == ["recoveries"]
     assert report["n_non_null"].tolist() == [len(toy_leaky)]

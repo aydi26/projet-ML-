@@ -193,3 +193,19 @@ git push -u origin module-1-data-audit
 - Run `nbstripout --install` once per clone, or notebook diffs become unusable.
 - Run `pytest -q` before every push.
 - Branch names: `module-<n>-<short-topic>`.
+
+
+---
+
+## Commit record (measured, `git shortlog -sne --all`, 2026-11-25)
+
+| Member | Git identity | Commits | Authored content |
+|---|---|---:|---|
+| O | Khadraouix | 9 | `docs/00`–`03`, `src/data/*`, `src/features/*`, notebooks 1.1 / 2.1 / 2.2, `src/utils/plotting.py`, P-1 and A-5 |
+| C | Clement Samson / clementsmsn92 | 7 (3 with content) | `docs/04`, `docs/05`, `src/validation/*`, `src/models/baseline.py`, `tests/test_{baseline,splits,leakage}.py` |
+| A | aydi26 | 4 | scaffolding, `src/evaluation/*`, `docs/11`, the week-1 specification, the 2026-11-25 audit |
+| R | Kuete Tiomela Richard | 2 (merge-only) | none yet — module 3 has not started |
+
+An honest, slightly uneven table beats a suspiciously perfect one: R's module
+depends on modules 1 and 2 being stable, which is what the 2026-11-25 audit was
+for. R still owes one PROMPT_LOG entry and one AI_AUDIT finding, as do C and A.

@@ -18,7 +18,8 @@ Kick-off announced for **2026-11-09**, one week to fix business objectives and s
 
 ## Milestone 1 — Project Definition and Dataset Selection · 15 %
 
-**Status: ☐ not started — this window has already closed. Treat as urgent.**
+**Status: ☑ delivered.** Charter, data dictionary, quality report, notebook 1.1 and
+`report/Week1_Project_Specification.pdf` are written; the snapshot is checksummed.
 
 | Deliverable | File | Owner |
 |---|---|---|
@@ -38,7 +39,9 @@ Kick-off announced for **2026-11-09**, one week to fix business objectives and s
 
 ## Milestone 2 — Data Preparation and Baseline · 25 %
 
-**Status: ☐ in progress (current week).**
+**Status: ◐ in progress.** Split protocol frozen and corrected (maturity window added
+2026-11-25); preprocessing and leakage guards implemented. Open: the baseline must be
+re-fitted on the corrected split, and `docs/06` still has no verified benchmark entry.
 
 Covers Step 2, points 1 to 4 of the guidelines.
 

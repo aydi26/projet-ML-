@@ -113,13 +113,28 @@ def assert_no_group_overlap(train_groups, test_groups) -> None:
         )
 
 
+#: Identifier-like columns that make every row trivially unique, so including
+#: them in a duplicate check guarantees it can never fire.
+_IDENTIFIER_COLUMNS = frozenset({"id", "member_id", "url", "split"})
+
+
 def assert_no_duplicate_rows_across_splits(df: pd.DataFrame, subset=None) -> None:
-    """Vector 8 - identical rows split across train and test inflate scores."""
+    """Vector 8 - identical rows split across train and test inflate scores.
+
+    By default the comparison excludes identifier columns. `id` is unique per
+    loan with no missing values, so a default of "all columns" made the guard
+    vacuous: two byte-identical applications in different splits passed.
+    """
     if df.empty:
         return
 
     if subset is None:
-        columns = [column for column in df.columns if column != "split"]
+        columns = [column for column in df.columns if column not in _IDENTIFIER_COLUMNS]
+        if not columns:
+            raise ValueError(
+                "Every column is identifier-like; pass an explicit subset= to "
+                "say which columns define a duplicate."
+            )
     elif isinstance(subset, str):
         columns = [subset]
     else:

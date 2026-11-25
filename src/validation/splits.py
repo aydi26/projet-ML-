@@ -123,56 +123,85 @@ def split_frames(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataF
     )
 
 
+def train_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """The training block, and the exact frame `rolling_origin_folds` indexes.
+
+    Use it so that fold indices and feature matrix cannot drift apart:
+
+        tagged = add_split_column(cohort)
+        X = train_frame(tagged)
+        folds = rolling_origin_folds(tagged)   # positions into X
+    """
+    if "split" not in df.columns:
+        raise KeyError("Expected a 'split' column; call add_split_column first.")
+    return df.loc[df["split"] == "train"]
+
+
 def rolling_origin_folds(
-    df: pd.DataFrame, n_folds: int = 4, min_train_periods: int = 12
+    df: pd.DataFrame,
+    n_folds: int = 4,
+    min_train_periods: int = 12,
+    valid_periods: int = 6,
 ) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Forward-chaining CV folds: training always precedes testing.
+    """Forward-chaining CV folds over the training block only.
 
-    The time-series analogue of KFold, usable as sklearn's `cv=`.
+    The time-series analogue of KFold. Each fold validates on a fixed window of
+    `valid_periods` periods immediately after its training window, so the
+    cross-validation horizon matches the deployment horizon of the frozen
+    protocol (train -> the next six months) instead of drifting with the number
+    of folds.
 
-    Caveat to know before using it with an ensemble: these folds are NOT a
-    partition of the data - the earliest periods never appear in a test fold.
+    Returned indices are positions into `train_frame(df)`, NOT into `df`. The
+    earlier version returned positions into whatever frame it was handed and
+    only restricted itself to the training rows *if* a `split` column happened
+    to be present, so calling it on an untagged cohort silently validated on
+    the held-out test vintages.
+
+    Caveat before using it with an ensemble: these folds are NOT a partition -
+    the first `min_train_periods` periods never appear in a validation fold.
     Some sklearn meta-estimators require a partition and will refuse.
     """
-    if not isinstance(n_folds, int) or n_folds < 1:
-        raise ValueError("n_folds must be a positive integer.")
-    if not isinstance(min_train_periods, int) or min_train_periods < 1:
-        raise ValueError("min_train_periods must be a positive integer.")
+    for name, value in (
+        ("n_folds", n_folds),
+        ("min_train_periods", min_train_periods),
+        ("valid_periods", valid_periods),
+    ):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise ValueError(f"{name} must be a positive integer.")
     if df.empty:
         raise ValueError("Cannot create folds from an empty dataframe.")
-
-    times = _time_values(df)
-    positions = np.arange(len(df))
-    if "split" in df.columns:
-        train_mask = df["split"].eq("train").to_numpy()
-        positions = positions[train_mask]
-        times = times.iloc[train_mask].reset_index(drop=True)
-    if len(positions) == 0:
-        raise ValueError("No training rows are available for rolling-origin CV.")
-
-    unique_times = pd.Index(times.unique()).sort_values()
-    if len(unique_times) < min_train_periods + n_folds:
-        raise ValueError(
-            f"Need at least {min_train_periods + n_folds} distinct periods for "
-            f"{n_folds} folds with {min_train_periods} initial training periods; "
-            f"got {len(unique_times)}."
+    if "split" not in df.columns:
+        raise KeyError(
+            "rolling_origin_folds requires a 'split' column so that folds cannot "
+            "reach into validation or test. Call add_split_column(df) first."
         )
 
-    validation_blocks = np.array_split(
-        unique_times[min_train_periods:], n_folds
-    )
+    train = train_frame(df)
+    if train.empty:
+        raise ValueError("No training rows are available for rolling-origin CV.")
+    times = _time_values(train).reset_index(drop=True)
+    positions = np.arange(len(train))
+
+    unique_times = pd.Index(times.unique()).sort_values()
+    needed = min_train_periods + n_folds * valid_periods
+    if len(unique_times) < needed:
+        raise ValueError(
+            f"Need at least {needed} distinct training periods for {n_folds} folds "
+            f"of {valid_periods} period(s) after {min_train_periods} initial "
+            f"training periods; got {len(unique_times)}."
+        )
+
     folds = []
-    for validation_times in validation_blocks:
-        first_validation_time = validation_times[0]
-        train_mask = times < first_validation_time
-        valid_mask = times.isin(validation_times)
-        train_idx = positions[train_mask.to_numpy()]
-        valid_idx = positions[valid_mask.to_numpy()]
+    for fold in range(n_folds):
+        split_at = min_train_periods + fold * valid_periods
+        validation_times = unique_times[split_at : split_at + valid_periods]
+        train_mask = (times < validation_times[0]).to_numpy()
+        valid_mask = times.isin(validation_times).to_numpy()
+        train_idx = positions[train_mask]
+        valid_idx = positions[valid_mask]
         if train_idx.size == 0 or valid_idx.size == 0:
             raise ValueError("Rolling-origin CV produced an empty fold.")
-        if times.iloc[train_mask.to_numpy()].max() >= times.iloc[
-            valid_mask.to_numpy()
-        ].min():
+        if times[train_mask].max() >= times[valid_mask].min():
             raise ValueError("A rolling-origin fold trains on the future.")
         folds.append((train_idx, valid_idx))
     return folds

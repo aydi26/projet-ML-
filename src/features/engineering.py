@@ -15,6 +15,7 @@ from src.config import (
     LEAKY_COLUMNS,
     META_COLUMNS,
     ORIGINATION_COLUMNS,
+    REDUNDANT_COLUMNS,
 )
 from src.validation.leakage import LeakageError
 
@@ -98,9 +99,10 @@ def select_feature_columns(
     if present_leaky:
         raise LeakageError(f"Blacklisted leaky columns present in frame: {present_leaky}")
 
+    # `funded_amnt` used to be listed here, but it is dropped as redundant
+    # before this point, so it could never identify the dataset.
     lending_club_markers = {
         "application_type",
-        "funded_amnt",
         "grade",
         "issue_d",
         "loan_amnt",
@@ -115,7 +117,14 @@ def select_feature_columns(
         allowed_lending_club |= set(GREY_ZONE_COLUMNS)
         allowed_derived.add("installment_to_monthly_inc")
 
-    excluded = set(META_COLUMNS) | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code"}
+    excluded = (
+        set(META_COLUMNS)
+        | set(REDUNDANT_COLUMNS)
+        # free text, identifiers and geography: `addr_state`/`zip_code` are
+        # proxies for protected attributes (docs/00 section 3), so they stay
+        # out of the default set and enter only through a declared fairness run.
+        | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code", "addr_state", "emp_title"}
+    )
     if not include_grey_zone:
         excluded |= set(GREY_ZONE_COLUMNS)
 

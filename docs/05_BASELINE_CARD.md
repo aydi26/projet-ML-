@@ -24,9 +24,19 @@ clear these, it has learned nothing.
 | Stratified random | sample a class using the training class proportions (seed 42) | Validation PR-AUC: **0.198351** | Accuracy 0.708859; recall 0.155424. This is one seeded draw, not a model-selection result. |
 | Single best feature | threshold on one variable | **Not run** | Blocked until Module 1 confirms a point-in-time-safe feature list; selecting from unverified columns would invalidate the comparison. |
 
-These are validation-only references. The training cohort has 847,158 loans
-(131,330 positive; prevalence 0.155024); validation has 120,512 loans
-(23,883 positive; prevalence 0.198179). The prevalence shift is material and
+> **Stale — recompute.** The numbers in this section were measured on the
+> superseded 2016/2017 split over the unbounded cohort. That split put
+> right-censored vintages in validation and test (only 40.6% of 2017 issuance
+> and 12.1% of 2018 issuance survived the resolved-status filter), so the
+> prevalence shift below is a filter artefact, not market drift. The frozen
+> protocol is now train 2012-01…2014-12 / validation 2015-01…2015-06 /
+> test 2015-07…2015-12 on 589,249 loans — see `docs/04` sections 1 and 2.
+> Re-run the trivial baselines against the new validation block before citing
+> any figure here.
+
+These are validation-only references. Under the superseded split the training
+cohort had 847,158 loans (131,330 positive; prevalence 0.155024) and validation
+120,512 loans (23,883 positive; prevalence 0.198179). The prevalence shift was
 supports retaining the out-of-time split. No test labels or test metrics were
 used here.
 

@@ -11,7 +11,7 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 ## [Unreleased] — scaffolding
 
 - Repository structure, documentation templates, notebook outlines
-- No model implemented yet
+- Baseline (logistic regression + calibration) implemented in `src/models/baseline.py`; not yet fitted on the corrected split
 
 ---
 
