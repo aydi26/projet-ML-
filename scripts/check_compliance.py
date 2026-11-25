@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -52,6 +53,40 @@ def count(path: Path, pattern: str) -> int:
     if not path.exists():
         return 0
     return len(re.findall(pattern, path.read_text(encoding="utf-8"), re.MULTILINE))
+
+
+def git_tracked_data() -> list[str] | None:
+    """Files tracked under data/, or None when this is not a git checkout."""
+    if not (ROOT / ".git").exists():
+        return None
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "--", "data"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [line for line in out.splitlines() if Path(line).name != ".gitkeep"]
+
+
+def substantive_entries(path: Path, pattern: str) -> int:
+    """Count governance entries that are actually written, not TODO stubs.
+
+    Counting headings alone reported "5 entries" for a file holding two real
+    ones and three `*TODO(C)*` placeholders, so the check passed while the
+    criterion was failing.
+    """
+    if not path.exists():
+        return 0
+    text = path.read_text(encoding="utf-8")
+    blocks = re.split(pattern, text, flags=re.MULTILINE)[1:]
+    return sum(
+        1
+        for block in blocks
+        if "TODO" not in block.split("\n### ")[0] and "**Author:**" in block
+    )
 
 
 def todos(path: Path) -> int:
@@ -97,10 +132,20 @@ def main() -> int:
             if ln.strip() and not ln.strip().startswith("#") and "==" not in ln
         ]
         r.check("dependencies pinned", not loose, f"unpinned: {loose}")
-    data_files = [
-        p for p in (ROOT / "data").rglob("*") if p.is_file() and p.name != ".gitkeep"
-    ]
-    r.check("no raw data committed", not data_files, f"{len(data_files)} file(s) in data/")
+    # "Committed" means tracked by git, not present on disk: every teammate is
+    # told to download the 1.6 GB CSV into data/raw/, so scanning the working
+    # tree failed the check precisely for people who followed the README.
+    # tests/test_compliance.py asserts the same property the same way.
+    tracked_data = git_tracked_data()
+    if tracked_data is None:
+        r.warn("no raw data committed", True)
+        print("          (not a git checkout — skipped)")
+    else:
+        r.check(
+            "no raw data committed",
+            not tracked_data,
+            f"{len(tracked_data)} tracked file(s) under data/",
+        )
     r.check("test suite present", any((ROOT / "tests").glob("test_*.py")))
 
     # -- Governance (criteria 1 & 2: 9 pts) ----------------------------------
@@ -108,10 +153,10 @@ def main() -> int:
     plog = ROOT / "ai_governance" / "PROMPT_LOG.md"
     audit = ROOT / "ai_governance" / "AI_AUDIT.md"
 
-    n_prompts = count(plog, r"^### P-\d")
-    n_audits = count(audit, r"^### A-\d")
-    r.check(f"PROMPT_LOG: 4–6 entries (found {n_prompts})", 4 <= n_prompts <= 6)
-    r.check(f"AI_AUDIT: >= 4 entries (found {n_audits})", n_audits >= 4)
+    n_prompts = substantive_entries(plog, r"^### P-\d")
+    n_audits = substantive_entries(audit, r"^### A-\d")
+    r.check(f"PROMPT_LOG: 4–6 written entries (found {n_prompts})", 4 <= n_prompts <= 6)
+    r.check(f"AI_AUDIT: >= 4 written entries (found {n_audits})", n_audits >= 4)
 
     for f in (plog, audit, ROOT / "ai_governance" / "CONTRIBUTIONS.md"):
         r.warn(f"{f.name} has no TODO placeholders", todos(f) == 0, f"{todos(f)} left")

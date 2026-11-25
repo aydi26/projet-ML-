@@ -59,7 +59,7 @@ replace a lender's underwriting policy.
 
 | Axis | Target | How it will be measured |
 |---|---|---|
-| Predictive | On the frozen test set, report average precision and uncertainty, and compare it with the positive-rate reference (15.92% in the current filtered cohort) and the agreed baseline. Claim a model improvement only under the decision rule frozen by Module 2 before final test scoring. | One shared metric implementation and the frozen split; report secondary discrimination, threshold and calibration metrics without selecting a model on test results. |
+| Predictive | On the frozen test set, report average precision and uncertainty, and compare it with the positive-rate reference of the block being scored (average precision's chance level is that block's own prevalence: train 13.25%, validation 15.12%, test 14.70%) and the agreed baseline. Claim a model improvement only under the decision rule frozen by Module 2 before final test scoring. | One shared metric implementation and the frozen split; report secondary discrimination, threshold and calibration metrics without selecting a model on test results. |
 | Methodological | Define the eligible population and label; use only defensible origination-time features; fit learned preprocessing on training folds; freeze train/validation/test boundaries before model selection; score the test set once. | Data dictionary, leakage tests, split tests, preprocessing tests and the written evaluation protocol. |
 | Reproducibility | A teammate can recreate the cohort and reported results from the documented dataset snapshot, environment, code and seeds without committing the raw data. | Documented commands, pinned dependencies, saved experiment configurations and a passing compliance check. |
 
@@ -97,7 +97,10 @@ before model fitting.
 - The local CSV corresponds to the Kaggle dataset's version 3 snapshot named
   `accepted_2007_to_2018Q4.csv`; its filename, 151-column schema, row count and
   observed issue-date range are consistent with that source record. These
-  checks do not prove file provenance; no checksum has been recorded.
+  checks do not prove provenance on their own, so the SHA-256 of the local
+  uncompressed CSV is recorded in `src/config.py` (`RAW_SHA256_CSV`) and can be
+  re-verified with `src.data.loading.verify_raw_checksum()`:
+  `3eae03c28fd9d2e8a076ebeb73507e8d4d0f44d90500decdb0936e0933d1f36a`.
 - The selected terminal statuses are usable historical labels for the
   population of accepted, 36-month individual loans. Filtering to resolved
   outcomes can over-represent loans that resolved sooner, especially in recent
@@ -121,9 +124,9 @@ before model fitting.
 | Source / URL | [Kaggle: All Lending Club loan data](https://www.kaggle.com/datasets/wordsforthewise/lending-club), uploaded by `wordsforthewise` |
 | Snapshot / version | Kaggle dataset version 3 (page metadata dated 2019-04-10); filename covers accepted loans through 2018 Q4 |
 | Licence and terms of use | Kaggle listing metadata identifies CC0 1.0. Review the listing and any applicable original-source terms before reuse or redistribution; this project does not redistribute the raw CSV. |
-| Raw size (rows × columns, bytes) | 2,260,701 × 151; 1,675,133,810 bytes in the local CSV |
+| Raw size (rows × columns, bytes) | 2,260,701 data lines × 151 columns, of which 2,260,668 are loans (33 are per-quarter funding totals); 1,675,133,810 bytes in the local CSV |
 | Target variable and its definition | `target = 1` for `Charged Off` or `Default`; `target = 0` for `Fully Paid`, after filtering to 36-month individual loans |
-| Positive class rate | 15.92% in the current filtered cohort (1,004,500 loans; recompute when regenerating this document) |
+| Positive class rate | 14.03% in the modelling cohort (589,249 loans: 36-month, individual, resolved, issued 2012-01…2015-12). Before the maturity window it reads 15.92% on 1,004,500 loans, but that figure is inflated by right-censored 2016-2017 vintages — see `docs/04` section 1. |
 
 ### 4.1 Why this dataset and not another
 The snapshot provides 2.26 million accepted-loan records, loan-level
@@ -148,7 +151,8 @@ sources; Module 2 must record sourced, comparable figures before citing them.
 - Many raw rows do not have one of the selected terminal labels. Across all
   terms and application types, 915,351 rows have another or missing status.
   After applying all three cohort filters (36-month term, individual
-  application, terminal status), 1,004,500 rows remain.
+  application, terminal status), 1,004,500 rows remain; the maturity window
+  (issued 2012-01…2015-12) brings the modelling cohort to 589,249.
 - Resolved-outcome filtering creates censoring/selection concerns; recent
   vintages can be biased toward outcomes that resolved earlier.
 - Many columns are sparse or structurally inapplicable (for example,
@@ -203,7 +207,7 @@ f: X_{\text{origination}} \longrightarrow
 **Task type:** Binary classification with probability ranking.
 
 **Primary metric:** Average precision (the project's chosen PR-curve summary),
-because it reflects positive-class retrieval under the observed 15.92% class
+because it reflects positive-class retrieval under the observed 14.03% class
 prevalence. The random-ranking reference is the positive prevalence.
 
 **Secondary metrics:** ROC-AUC; precision, recall and F1 at a threshold chosen

@@ -15,6 +15,7 @@ from src.config import (
     LEAKY_COLUMNS,
     META_COLUMNS,
     ORIGINATION_COLUMNS,
+    REDUNDANT_COLUMNS,
 )
 from src.validation.leakage import LeakageError
 
@@ -51,7 +52,14 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # 3. Credit history length in months at origination (issue_d - earliest_cr_line)
     if "issue_d" in out.columns and "earliest_cr_line" in out.columns:
-        issue = pd.to_datetime(out["issue_d"], errors="coerce")
+        # An explicit format keeps this row-wise. Without one, pandas infers
+        # the format from the whole column, so a row's output would depend on
+        # the other rows in the batch - which the module contract forbids.
+        issue = (
+            out["issue_d"]
+            if pd.api.types.is_datetime64_any_dtype(out["issue_d"])
+            else pd.to_datetime(out["issue_d"], format="%b-%Y", errors="coerce")
+        )
         earliest = pd.to_datetime(out["earliest_cr_line"], format="%b-%Y", errors="coerce")
         out["credit_history_months"] = (
             (issue.dt.year - earliest.dt.year) * 12 + (issue.dt.month - earliest.dt.month)
@@ -98,9 +106,10 @@ def select_feature_columns(
     if present_leaky:
         raise LeakageError(f"Blacklisted leaky columns present in frame: {present_leaky}")
 
+    # `funded_amnt` used to be listed here, but it is dropped as redundant
+    # before this point, so it could never identify the dataset.
     lending_club_markers = {
         "application_type",
-        "funded_amnt",
         "grade",
         "issue_d",
         "loan_amnt",
@@ -115,7 +124,14 @@ def select_feature_columns(
         allowed_lending_club |= set(GREY_ZONE_COLUMNS)
         allowed_derived.add("installment_to_monthly_inc")
 
-    excluded = set(META_COLUMNS) | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code"}
+    excluded = (
+        set(META_COLUMNS)
+        | set(REDUNDANT_COLUMNS)
+        # free text, identifiers and geography: `addr_state`/`zip_code` are
+        # proxies for protected attributes (docs/00 section 3), so they stay
+        # out of the default set and enter only through a declared fairness run.
+        | {"earliest_cr_line", "emp_length", "title", "desc", "zip_code", "addr_state", "emp_title"}
+    )
     if not include_grey_zone:
         excluded |= set(GREY_ZONE_COLUMNS)
 

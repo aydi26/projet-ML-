@@ -29,10 +29,29 @@ FIGURES = REPORT / "figures"
 
 # --- Reproducibility ---------------------------------------------------------
 SEED = 42
+# docs/04 section 6 requires a model comparison to hold across three seeds.
+SEEDS: tuple[int, ...] = (42, 43, 44)
 
 # --- Dataset (Lending Club 2007-2018Q4) --------------------------------------
 KAGGLE_DATASET = "wordsforthewise/lending-club"
-RAW_FILENAME = "accepted_2007_to_2018Q4.csv.gz"
+
+# Kaggle ships the gzipped file; the Hugging Face mirror
+# (`codesignal/lending-club-loan-accepted`) ships it uncompressed. Both decode
+# to the same 2,260,701-line, 151-column CSV, so `loading._raw_path()` accepts
+# either suffix instead of forcing every teammate onto one download route.
+RAW_FILENAME = "accepted_2007_to_2018Q4.csv"
+RAW_FILENAME_VARIANTS: tuple[str, ...] = (
+    "accepted_2007_to_2018Q4.csv",
+    "accepted_2007_to_2018Q4.csv.gz",
+)
+
+# SHA-256 of the *uncompressed* CSV, measured 2026-11-25. The gzipped Kaggle
+# artefact necessarily hashes differently, so this is checked only when the
+# resolved file is the plain .csv (see `loading.verify_raw_checksum`).
+RAW_SHA256_CSV = "3eae03c28fd9d2e8a076ebeb73507e8d4d0f44d90500decdb0936e0933d1f36a"
+RAW_N_LINES = 2_260_701  # data lines in the file
+RAW_N_LOANS = 2_260_668  # after dropping the 33 non-loan aggregate rows
+RAW_N_COLUMNS = 151
 
 # --- Target ------------------------------------------------------------------
 # Only resolved terminal loan statuses are retained to avoid right-censoring bias.
@@ -41,23 +60,37 @@ POSITIVE_LABELS: list[str] = ["Charged Off", "Default"]
 NEGATIVE_LABELS: list[str] = ["Fully Paid"]
 
 # --- Cohort ------------------------------------------------------------------
-# Restrict to 36-month individual loans with resolved terminal outcomes.
+# Restrict to 36-month individual loans with resolved terminal outcomes that
+# have had the full 36 months to produce one.
 COHORT_FILTERS: dict[str, object] = {
     "term": " 36 months",
     "application_type": "Individual",
     "loan_status": POSITIVE_LABELS + NEGATIVE_LABELS,
 }
 
+# Maturity window. The snapshot stops in 2018-12, so a 36-month loan issued
+# after 2015-12 cannot have reached its term. Keeping only *resolved* loans
+# outside this window silently turns "not yet defaulted" into "repaid":
+# measured, the resolved-status filter keeps 100% of 2012-2015 issuance but
+# only 71.9% of 2016, 40.6% of 2017 and 12.1% of 2018. Without the window the
+# label means "defaulted within 36 months" early on and "terminated within
+# <= 12 months" at the end of the file. See docs/04 section 2.1.
+COHORT_VINTAGE_START = "2012-01"  # platform regime before this is small and different
+COHORT_VINTAGE_END = "2015-12"    # last vintage fully matured before the snapshot
+
 # --- Temporal split (aligned with Module 2) ----------------------------------
+# Out-of-time, inside the maturity window, measured on 589,249 loans:
+#   train 2012-01..2014-12  306,462 rows  13.25% default
+#   valid 2015-01..2015-06  120,790 rows  15.12% default
+#   test  2015-07..2015-12  161,997 rows  14.70% default
 TIME_COLUMN = "issue_d"
-SPLIT_TRAIN_END = "2016-12-31"
-SPLIT_VALID_END = "2017-12-31"
+SPLIT_TRAIN_END = "2014-12-31"
+SPLIT_VALID_END = "2015-06-30"
 
 # --- Leakage blacklist -------------------------------------------------------
 # Columns recorded AFTER origination/outcome is known (post-origination payment,
 # recovery, hardship, settlement, and secondary-market/credit-pull updates).
 LEAKY_COLUMNS: list[str] = [
-    "recovery_amount",  # synthetic fixture & post-default recovery proxy
     "recoveries",
     "collection_recovery_fee",
     "total_pymnt",
@@ -73,8 +106,6 @@ LEAKY_COLUMNS: list[str] = [
     "last_fico_range_low",
     "out_prncp",
     "out_prncp_inv",
-    "funded_amnt",
-    "funded_amnt_inv",
     "debt_settlement_flag",
     "debt_settlement_flag_date",
     "settlement_status",
@@ -100,6 +131,19 @@ LEAKY_COLUMNS: list[str] = [
     "pymnt_plan",
 ]
 
+# Test-fixture-only names. `tests/conftest.py` invents `recovery_amount` to give
+# the leakage guard something to catch; it does not exist in the raw schema, so
+# it is kept out of LEAKY_COLUMNS (which is checked against the real header by
+# `tests/test_leakage.py::test_blacklist_names_exist_in_the_raw_schema`).
+FIXTURE_LEAKY_COLUMNS: list[str] = ["recovery_amount"]
+
+# NOT leakage: `funded_amnt` / `funded_amnt_inv` are committed at listing time,
+# i.e. before `issue_d`, and measured equal to `loan_amnt` on 100% of sampled
+# rows. They are dropped as redundant with `loan_amnt`, not as post-outcome
+# information. Keeping them in LEAKY_COLUMNS mislabelled the reason and would
+# be indefensible at the oral.
+REDUNDANT_COLUMNS: list[str] = ["funded_amnt", "funded_amnt_inv"]
+
 # Columns used to construct the target, cohort filters, or temporal split, or pure IDs.
 META_COLUMNS: list[str] = [
     "id",
@@ -107,6 +151,10 @@ META_COLUMNS: list[str] = [
     "url",
     "loan_status",
     "issue_d",
+    # The split label travels with the frame once add_split_column has run. It
+    # is inert under a strict out-of-time fit, but under any cross-validation
+    # on the tagged frame it is direct leakage, so it is excluded by name.
+    "split",
     "period",
     "entity_id",
     "policy_code",

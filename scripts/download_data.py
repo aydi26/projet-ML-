@@ -56,7 +56,10 @@ def main() -> int:
         except ImportError:
             print("The `kaggle` package is missing. Run: pip install -r requirements.txt")
             return 1
-        except Exception as exc:  # noqa: BLE001 — show the real cause to the user
+        # kaggle 2.2.5 ends a failed authenticate() with sys.exit(1), which
+        # raises SystemExit - not an Exception - so catching Exception alone
+        # made the fallback instructions below unreachable.
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 — show the real cause
             print(f"Kaggle authentication failed: {exc}\n")
             print("Place kaggle.json as described in this file's docstring, or download")
             print(f"manually from https://www.kaggle.com/datasets/{KAGGLE_DATASET}")
@@ -69,7 +72,19 @@ def main() -> int:
             api.dataset_download_files(KAGGLE_DATASET, path=str(DATA_RAW), unzip=True)
         else:
             print(f"[get ] {target} — this can take several minutes")
-            api.dataset_download_file(KAGGLE_DATASET, target, path=str(DATA_RAW))
+            # Without unzip=True the API leaves `<name>.zip` on disk, which
+            # src/data/loading.py cannot find.
+            api.dataset_download_file(
+                KAGGLE_DATASET, target, path=str(DATA_RAW), force=False, quiet=False
+            )
+            archive = DATA_RAW / f"{target}.zip"
+            if archive.exists():
+                import zipfile
+
+                print(f"[unzip] {archive.name}")
+                with zipfile.ZipFile(archive) as zf:
+                    zf.extractall(DATA_RAW)
+                archive.unlink()
 
     print(f"\nFiles in {DATA_RAW.relative_to(Path.cwd()) if DATA_RAW.is_relative_to(Path.cwd()) else DATA_RAW}:")
     for p in sorted(DATA_RAW.glob("*")):

@@ -7,7 +7,7 @@
 
 The local file has 151 raw columns. This inventory reports sample dtypes from the first 100,000 rows and exact missing counts computed from a full chunked scan. **A field name or association with the target does not prove that a value was available when the loan decision was made.** The Lending Club field dictionary gives explicit application, registration, or origination timing for only some fields and does not provide a row-level feature-timestamp audit. Fields without explicit timing evidence are marked *Unverified* and excluded from the default Lending Club feature set. Grey-zone fields also remain excluded unless their timing is checked and a sensitivity run is explicitly requested.
 
-`id` is explicitly read as a string by the cohort loader because CSV chunks infer mixed numeric/string types. **Raw missing %** is over all 2,260,701 rows; **cohort missing %** is over the 1,004,500 filtered rows.
+`id` is explicitly read as a string by the cohort loader because CSV chunks infer mixed numeric/string types. **Raw missing %** is over all 2,260,701 rows; **cohort missing %** is over the 1,004,500 rows of the *pre-maturity-window* frame and has not been re-measured on the 589,249-loan modelling cohort (docs/04 section 1). Re-run notebook 2.1 with the vintage filter before citing a cohort column.
 
 ## 2. Full raw-column inventory
 
@@ -16,8 +16,8 @@ The local file has 151 raw columns. This inventory reports sample dtypes from th
 | 1 | `id` | string | 0.000 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 2 | `member_id` | float64 | 100.000 | 100.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 3 | `loan_amnt` | float64 | 0.001 | 0.000 | The amount applied for; the source notes that the credit department may reduce it over time. | Application amount, but the recorded value may reflect a later reduction | Unverified; hold out until the value's decision-time state is established |
-| 4 | `funded_amnt` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
-| 5 | `funded_amnt_inv` | float64 | 0.001 | 0.000 | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. | Post-origination / post-outcome per project blacklist | No; Exclude: leakage blacklist |
+| 4 | `funded_amnt` | float64 | 0.001 | 0.000 | Committed at listing, before `issue_d`; equal to `loan_amnt` on 100% of sampled rows. Dropped as REDUNDANT with `loan_amnt`, not as leakage. | At origination | Yes, but excluded: redundant |
+| 5 | `funded_amnt_inv` | float64 | 0.001 | 0.000 | Committed at listing, before `issue_d`; equal to `loan_amnt` on 100% of sampled rows. Dropped as REDUNDANT with `loan_amnt`, not as leakage. | At origination | Yes, but excluded: redundant |
 | 6 | `term` | object | 0.001 | 0.000 | Identifier, target, cohort-filter, split, or administrative metadata; retain only for its documented non-feature role. | Target/cohort/split/identifier metadata | No; Exclude from features; use only for its documented cohort/label/split role |
 | 7 | `int_rate` | float64 | 0.001 | 0.000 | Interest rate on the loan; a lender pricing output. | Contract term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
 | 8 | `installment` | float64 | 0.001 | 0.000 | Monthly payment owed if the loan originates. | Conditional loan term; exact decision-time sequence not specified | Grey zone; excluded by default; verify timing before sensitivity use |
@@ -173,9 +173,9 @@ The local file has 151 raw columns. This inventory reports sample dtypes from th
 |---|---|
 | Name | `target` |
 | Definition | `1` for `Charged Off` or `Default`; `0` for `Fully Paid`, after applying the 36-month and individual-application filters |
-| Positive class | `Charged Off` or `Default` (159,871 observations; `Default` alone occurs 40 times) |
-| Positive rate | 159,871 / 1,004,500 = 15.915% |
-| Censoring / incomplete outcomes | In the selected 36-month individual rows, 535,483 / 1,539,983 do not have one of the selected terminal statuses. These are excluded rather than labeled negative. This can select for loans that resolved sooner, especially in recent vintages. |
+| Positive class | `Charged Off` or `Default` (82,685 observations, all `Charged Off`; the 40 `Default` rows in the file fall outside the 2012-01..2015-12 window) |
+| Positive rate | 82,685 / 589,249 = 14.03% |
+| Censoring / incomplete outcomes | In the selected 36-month individual rows, 535,483 / 1,539,983 do not have one of the selected terminal statuses; the maturity window then removes a further 415,251 resolved loans issued after 2015-12. These are excluded rather than labeled negative. This can select for loans that resolved sooner, especially in recent vintages. |
 
 ### 3.1 Label construction rule
 
@@ -189,17 +189,18 @@ target = 1 if loan_status in {"Charged Off", "Default"} else 0
 
 | Filter | Rows before | Rows after | Rows removed | Bias / scope effect |
 |---|---:|---:|---:|---|
-| `term == " 36 months"` | 2,260,701 | 1,609,754 | 650,947 | Does not represent 60-month loans. |
+| Drop 33 non-loan aggregate lines | 2,260,701 | 2,260,668 | 33 |
+| `term == " 36 months"` | 2,260,668 | 1,609,754 | 650,914 | Does not represent 60-month loans. |
 | `application_type == "Individual"` | 1,609,754 | 1,539,983 | 69,771 | Excludes joint applicants. |
 | Terminal status in the target definition | 1,539,983 | 1,004,500 | 535,483 | Excludes Current/Late/unresolved outcomes; resolution times vary by vintage. |
 
 ## 4. Configured columns excluded for leakage
 
-The project blacklist has 41 entries; 40 occur in this raw schema. `recovery_amount` is a synthetic leakage-test field and is not in this dataset. Their exclusion is a project point-in-time rule; challenge it only with field-definition evidence, not because a column improves a score.
+The project blacklist has 38 entries and **every one of them occurs in this raw schema**, asserted by `tests/test_leakage.py::test_blacklist_names_exist_in_the_raw_schema` — a misspelled entry protects nothing. The synthetic test name `recovery_amount` now lives in `FIXTURE_LEAKY_COLUMNS`, and `funded_amnt`/`funded_amnt_inv` moved to `REDUNDANT_COLUMNS` because they are known at origination and merely duplicate `loan_amnt`. Their exclusion is a project point-in-time rule; challenge it only with field-definition evidence, not because a column improves a score.
 
 | Column | Why it is excluded |
 |---|---|
-| `recovery_amount` | Configured in the project post-origination leakage blacklist; verify the field definition before any future change. |
+
 | `recoveries` | Recovery/collection amount is observed after charge-off/default. |
 | `collection_recovery_fee` | Recovery/collection amount is observed after charge-off/default. |
 | `total_pymnt` | Payment stream or payment timing observed after origination; reveals subsequent loan performance. |
@@ -215,8 +216,8 @@ The project blacklist has 41 entries; 40 occur in this raw schema. `recovery_amo
 | `last_fico_range_low` | Updated credit-pull/FICO information may be recorded after origination and after performance changes. |
 | `out_prncp` | Outstanding principal evolves after payments begin; not fixed at origination. |
 | `out_prncp_inv` | Outstanding principal evolves after payments begin; not fixed at origination. |
-| `funded_amnt` | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. |
-| `funded_amnt_inv` | Funding amount is a post-approval/funding quantity under this project blacklist; exclude pending decision-time proof. |
+
+
 | `debt_settlement_flag` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |
 | `debt_settlement_flag_date` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |
 | `settlement_status` | Hardship, settlement, or payment-plan information arises after origination and may follow distress/outcome. |

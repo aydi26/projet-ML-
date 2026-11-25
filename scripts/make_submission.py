@@ -41,6 +41,9 @@ INCLUDE_DIRS = [
     "docs",
     "tests",
     "scripts",
+    # PROMPT_LOG.md links to prompts/P-*.md; shipping the log without the
+    # transcripts loses the evidence for criterion 1 (4 points).
+    "ai_governance",
     "experiments/configs",
     "report/figures",
     "report/latex",

@@ -16,9 +16,9 @@ not model-evaluation results.
 
 | Metric | Measured value |
 |---|---:|
-| Raw rows × columns | 2,260,701 × 151 |
+| Raw rows × columns | 2,260,701 data lines × 151 (2,260,668 loans + 33 aggregate lines) |
 | Local CSV size | 1,675,133,810 bytes (1.675 GB) |
-| Cohort rows | 1,004,500 |
+| Cohort rows | 589,249 (1,004,500 before the maturity window) |
 | Modelling candidates before point-in-time/cardinality review | 103 of 151 raw columns |
 | Issue date range | June 2007–December 2018 |
 | Missing or unparseable `issue_d` | 33 raw rows |
@@ -37,19 +37,21 @@ cardinality and policy review.
 
 | Filter | Rows before | Rows after | Rows removed | Population effect / potential bias |
 |---|---:|---:|---:|---|
-| Term is 36 months | 2,260,701 | 1,609,754 | 650,947 | Excludes 60-month loans; conclusions do not generalize to those products. |
+| Drop non-loan aggregate lines | 2,260,701 | 2,260,668 | 33 | `Total amount funded in policy code 1: …` lines, one pair per source quarter. Not applications. This is also why `id` parses as mixed numeric/string. |
+| Term is 36 months | 2,260,668 | 1,609,754 | 650,914 | Excludes 60-month loans; conclusions do not generalize to those products. |
 | Application type is Individual | 1,609,754 | 1,539,983 | 69,771 | Excludes joint applications and their second-applicant attributes. |
 | Status is terminal (`Fully Paid`, `Charged Off`, `Default`) | 1,539,983 | 1,004,500 | 535,483 | Excludes current, late, policy-excluded and missing-label records. Recent vintages are more likely to be unresolved, creating outcome-censoring/selection bias. |
 
-The target contains 844,629 `Fully Paid` rows and 159,871 positive rows
-(`Charged Off` or `Default`). `Default` appears only 40 times in the cohort;
-the positive class is therefore dominated by `Charged Off`.
+The modelling cohort contains 506,564 `Fully Paid` rows and 82,685 positive
+rows. `Default` does not occur at all inside the maturity window (all 40
+`Default` rows are issued after 2015-12), so the positive class is exclusively
+`Charged Off`.
 
 ## 2. Missing values
 
 ### 2.1 Extent
 
-In the filtered cohort, 103 raw columns have at least one missing value; 17
+In the pre-window frame, 102 raw columns have at least one missing value; in the 589,249-loan modelling cohort 75 of the 112 retained columns do; 17
 columns are entirely missing. Sixteen joint/second-applicant fields are
 structurally absent in this individual-loan cohort, and `member_id` is all
 missing in the raw snapshot. This is not evidence of random nonresponse.
@@ -239,7 +241,7 @@ large. Post-outcome fields are leakage and remain excluded.
 
 | Column | Missing (%) | Target rate when missing (%) | Target rate when present (%) | Absolute gap (pp) | Action |
 |---|---:|---:|---:|---:|---|
-| `emp_length` | 6.334 | 23.91 | 15.38 | 8.53 | Candidate only after timing and missingness rationale review; consider indicator inside preprocessing. |
+| `emp_length` | 5.989 | 20.52 | 13.62 | 6.90 | Candidate only after timing and missingness rationale review; consider indicator inside preprocessing. |
 | `emp_title` | 6.920 | 23.22 | 15.37 | 7.84 | Exclude from initial model: high-cardinality/free-text and privacy concerns. |
 | `title` | 1.201 | 24.40 | 15.81 | 8.59 | Exclude free text from initial model; investigate only with a documented need. |
 | `all_util` | 60.091 | 13.85 | 19.02 | 5.17 | Review temporal availability; fit any imputation/indicator inside training folds. |
@@ -263,12 +265,12 @@ including a feature in a temporal model.
 
 | Metric | Value |
 |---|---:|
-| Positive rate | 159,871 / 1,004,500 = 15.915% |
-| Negative:positive ratio | 844,629:159,871 = 5.28:1 |
-| Accuracy of always-negative predictor | 84.085% |
-| Random-ranking average-precision reference | Approximately the positive prevalence, 15.915% |
+| Positive rate | 82,685 / 589,249 = 14.03% in the modelling cohort (159,871 / 1,004,500 = 15.915% before the maturity window) |
+| Negative:positive ratio | 506,564:82,685 = 6.13:1 |
+| Accuracy of always-negative predictor | 85.97% |
+| Random-ranking average-precision reference | The prevalence of the block being scored: train 13.25%, validation 15.12%, test 14.70% |
 
-Accuracy alone is misleading: the constant negative predictor obtains 84.1%
+Accuracy alone is misleading: the constant negative predictor obtains 85.97%
 accuracy while identifying no defaults. Keep the original class distribution
 for the initial analysis. Module 2 should compare class weighting and
 validation-only threshold selection under the frozen protocol. Any resampling
@@ -357,9 +359,10 @@ validation data under Module 2's protocol.
 ## 7. Summary of findings
 
 - The 2.26-million-row snapshot is large and must be read in chunks; the
-  filtered 36-month individual terminal-outcome cohort contains 1,004,500 loans.
-- The positive rate is 15.915%; an always-negative classifier already reaches
-  84.085% accuracy, so accuracy alone is not an acceptable success metric.
+  filtered 36-month individual terminal-outcome cohort contains 1,004,500 loans,
+  and 589,249 once restricted to vintages matured before the snapshot.
+- The positive rate is 14.03% in the modelling cohort; an always-negative classifier already reaches
+  85.97% accuracy, so accuracy alone is not an acceptable success metric.
 - Missingness is often structural or time-dependent, and several apparently
   informative missingness indicators belong to post-outcome fields that must
   not enter the model.
