@@ -15,7 +15,7 @@
 \usepackage[english]{babel}
 \usepackage{lmodern}
 \usepackage{microtype}
-\usepackage[margin=2.3cm]{geometry}
+\usepackage[margin=2.0cm]{geometry}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb}
 \usepackage{tabularx}
@@ -103,8 +103,8 @@ fixed now, so that it cannot be rationalised away later: \emph{accuracy is not a
 here}, since predicting ``never defaults'' for everyone already scores 85.97\,\% on the cohort.
 
 \textbf{Formalisation.} Let $x_i$ be the feature vector of application $i$, built only from fields
-recorded at or before its origination date $t_i$, and let $y_i = 1$ if the loan is charged off
-within its 36-month term. We estimate
+recorded at or before its origination date $t_i$, and let $y_i = 1$ if the loan's recorded status at the December 2018 snapshot is
+\texttt{Charged Off} or \texttt{Default}, and $y_i = 0$ if it is \texttt{Fully Paid}. We estimate
 \[
   f(x) \;\approx\; \mathbb{P}\!\left(Y = 1 \mid X = x\right),
   \qquad\text{fitted on } \{t_i \le T_{\text{train}}\},
@@ -171,9 +171,9 @@ why the window closes at the end of 2015.
 \section{Initial exploratory analysis}
 
 \begin{enumerate}
-  \item \textbf{The default rate drifts inside our window}: 13.8\,\% for the January 2012
-        vintage, down to 11.8\,\% at the end of 2013, back up to 15.6\,\% by December 2015. A
-        random split would leak future conditions into training; this alone justifies an
+  \item \textbf{The default rate drifts inside our window}: in the training block it peaks at
+        15.6\,\% (June 2012), falls to 11.8\,\% (December 2013) and is back to 13.8\,\% by
+        December 2014; the validation block averages 15.1\,\%. A random split would leak future conditions into training; this alone justifies an
         out-of-time protocol.
   \item \textbf{Volume grows fifteenfold} over the window (about 2{,}000 loans a month in early 2012
         against 30{,}000 in late 2015), so the split is defined by date rather than by a share of
@@ -190,8 +190,8 @@ why the window closes at the end of 2015.
         \bottomrule
         \end{tabular}
         \end{center}
-  \item \textbf{The lender's own grade is a strong benchmark.} Default rates rise monotonically from
-        5.5\,\% (grade A) to 40.2\,\% (grade G), and the grade ordering alone reaches 0.231
+  \item \textbf{The lender's own grade is a strong benchmark.} On the training block, default rates rise monotonically from
+        5.5\,\% (grade A) to 33.5\,\% (grade G), and the grade ordering alone reaches 0.231
         average precision (ROC-AUC 0.664) on the validation block.
   \item \textbf{No single borrower feature comes close to the lender's own scorecard.}
         Sign-aligned univariate ROC-AUC on the training block: interest rate 0.647 (the platform's
@@ -199,10 +199,11 @@ why the window closes at the end of 2015.
         debt-to-income 0.563. The problem is genuinely multivariate.
   \item \textbf{Missingness is structural, and three defects were found by checking.} In the raw
         file, 44 of the 151 columns are more than half empty --- mostly joint-applicant or
-        hardship fields that exist only for a small subpopulation. Inside the cohort the
-        structurally absent fields stay at 100\,\% while the remaining candidates top out at
-        11.7\,\%, and that absence is informative, so it will be imputed inside the pipeline with
-        an explicit missingness indicator rather than silently filled. We also found 33 aggregate
+        hardship fields that exist only for a small subpopulation. Inside the cohort, 17 fields
+        are 100\,\% empty, 14 are collected only from December 2015, and six more are over half
+        empty, such as \texttt{mths\_since\_last\_record} (83.5\,\%, missing exactly when there
+        is no public record). The remaining fields top out at 11.7\,\%. Any imputation is fitted
+        inside the pipeline, with a missingness indicator. We also found 33 aggregate
         rows that are not loans, a \texttt{member\_id} column
         that is 100\,\% empty, and a \texttt{policy\_code} column that is constant.
 \end{enumerate}
@@ -233,13 +234,14 @@ Lending Club interest rate & \textbf{0.252} & \textbf{0.675}\\
 \end{center}
 
 These are not literature values: we computed them this week on our own cohort and split. A model
-that cannot beat 0.252 average precision adds nothing to what the lender already knew. The
-test block is deliberately absent from this table: it is scored once, in week 4. Both are \emph{grey-zone}
-features --- available at decision time, but encoding the platform's own scorecard --- so we will
+that cannot beat the interest rate on the same rows adds no ranking value to what the lender already
+knew. The test block is absent from this table: no model has been scored on it, and it is kept for
+week 4. For transparency, an earlier draft scored the two lender references on it (ROC-AUC 0.670 and
+0.681); they have no fitted parameter. The grade and the rate are \emph{grey-zone} features --- available at decision time, but encoding the platform's own scorecard --- so we will
 report two variants, with and without them, rather than quietly keeping the flattering one.
 
-\textbf{The project succeeds if} (i) the final model beats the 0.252 average-precision reference,
-with the bootstrap interval on the difference excluding zero and an improvement in at least two
+\textbf{The project succeeds if} (i) the final model beats the lender's interest rate in average precision on
+the same test rows (0.252 is its validation value), with the bootstrap interval on the difference excluding zero and an improvement in at least two
 of the three seeds, (ii) no transformation is ever fitted outside the pipeline and the temporal
 split is enforced by an automated test, and (iii) a clean clone of the repository reproduces every
 reported figure. Loss-given-default modelling, rate optimisation, 60-month loans, reject inference

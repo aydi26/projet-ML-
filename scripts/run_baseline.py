@@ -245,13 +245,35 @@ def main() -> int:
         missing = sorted(set(EXTENDED_NUMERIC + EXTENDED_CATEGORICAL) - set(tagged.columns))
         if missing:
             print(f"  (absent from the cohort, skipped: {missing})")
-        _fit_and_score("sensitivity_extended", numeric_ext, categorical_ext, frames, results)
+        _, p_ext, y_ext = _fit_and_score(
+            "sensitivity_extended", numeric_ext, categorical_ext, frames, results
+        )
+        # "Beats" and "matches" are claims about a difference, so test them:
+        # paired bootstrap on the same rows, against both lender references.
+        for label, series in (
+            ("grade", frames["valid"]["grade"].map(grade_order)),
+            ("int_rate", frames["valid"]["int_rate"]),
+        ):
+            mask = series.notna().to_numpy()
+            ref = series[mask].to_numpy(dtype=float)
+            cmp = compare(
+                y_ext[mask],
+                p_ext[mask],
+                (ref - ref.min()) / (ref.max() - ref.min()),
+                metric="pr_auc", n_boot=1000, seed=SEED,
+            )
+            results[f"sensitivity_vs_{label}"] = {
+                k: (round(v, 6) if isinstance(v, float) else v) for k, v in cmp.items()
+            }
+            print(f"  sensitivity - {label}, paired bootstrap on average precision: "
+                  f"{cmp['difference']:+.4f} [{cmp['lower']:+.4f}, {cmp['upper']:+.4f}]  "
+                  f"excludes zero: {cmp['excludes_zero']}")
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / "week2_baseline.json"
     out.write_text(json.dumps(results, indent=1, default=str), encoding="utf-8")
     print(f"\nwrote {out.relative_to(ROOT)}")
-    print("The test block was not read. It is scored once, in week 4.")
+    print("No model was scored on the test block. That happens once, in week 4.")
     return 0
 
 
