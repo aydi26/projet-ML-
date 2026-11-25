@@ -1,6 +1,6 @@
 # CONTRIBUTIONS — Ownership Matrix
 
-**Group XX · ML-2026, ESILV · Major: Data & Artificial Intelligence**
+**Group 1 · ML-2026, ESILV · Major: Data & Artificial Intelligence**
 **Members: O · C · R · A**
 
 > Brief requirement: *"Clear Module Ownership: Divide the pipeline into 4 distinct
@@ -159,7 +159,7 @@ Update as you go. An honest, slightly uneven table beats a suspiciously perfect 
 
 | Member | Module | Commits | PRs reviewed | Approx. hours | Main contributions |
 |---|---|---|---|---|---|
-| O | 1 | | | | |
+| O | 1 | 8 | | | Cohort construction and filter audit; data dictionary with point-in-time review; data-quality report; preprocessing rationale and allowlist-based feature selection; notebooks 1.1, 2.1, 2.2; Module 1 figures and report sections (Business Scope, Data description) |
 | C | 2 | | | | |
 | R | 3 | | | | |
 | A | 4 | | | | |
@@ -173,7 +173,7 @@ Failing to author at least one entry in **both** governance files costs
 
 | Member | `PROMPT_LOG.md` | Suggested topic | `AI_AUDIT.md` | Suggested area |
 |---|---|---|---|---|
-| **O** | ☐ P-1 | feature engineering & leakage prevention | ☐ A-1 | preprocessing / cohort construction |
+| **O** | ☒ P-1, P-5 | feature engineering & leakage prevention | ☒ A-1, A-5 | preprocessing / cohort construction |
 | **C** | ☐ P-2 | statistical test selection & assumption checking | ☐ A-2 | splitting, leakage, assumptions |
 | **R** | ☐ P-3 | model selection, tuning, metric choice | ☐ A-3 | metric choice, comparison fairness |
 | **A** | ☐ P-4 | the out-of-course algorithm | ☐ A-4 | early-stopping leakage, hallucinated API |

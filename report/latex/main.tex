@@ -65,19 +65,57 @@ did not beat the baseline, say so here.}
 % Source document: docs/00_PROJECT_CHARTER.md
 
 \subsection{The decision being automated}
-\todo{Name the concrete decision, who makes it today, and on what basis.}
+When a peer-to-peer lender originates a consumer loan, an underwriter decides
+whether to fund it on the basis of the application (amount, purpose, stated
+income, housing status) and a credit-bureau report. We study whether the
+information available at that moment can be used to estimate the risk that a
+36-month individual loan will end in charge-off or default. The intended output
+is a \emph{risk ranking that supports a human underwriter}, not an automatic
+approval, rejection or pricing rule. Because the data contain accepted loans
+only, the model cannot say anything about applicants who were rejected, and we
+make no claim about the full applicant population.
 
 \subsection{Cost of errors}
-\todo{The asymmetry between a false positive and a false negative. This is what
-justifies the metric choice in Section~\ref{sec:metrics}; the grader will check
-that the two are consistent.}
+The two error types are not symmetric. A missed default (false negative) can
+cost the lender part of the principal and leaves the borrower in financial
+distress; a false alarm (false positive) denies or delays credit to someone who
+would have repaid, and forgoes the interest income. The dataset contains no
+verified loss-given-default, funding cost or cost ratio, so we do not optimise
+profit and do not fix a deployment threshold from these data. Instead the
+primary metric is \textbf{average precision} (area under the
+precision--recall curve), which focuses on how well the rarer positive class is
+retrieved and whose chance level equals the positive rate
+(Section~\ref{sec:metrics}). Threshold-dependent metrics are reported at a
+threshold chosen on validation data only.
 
 \subsection{Link to the Data \& AI specialisation}
-\todo{The applied domain is the terrain; the methodological contribution is the
-subject. State it explicitly.}
+Credit risk is the applied terrain; the subject of the project is the
+\emph{methodology} of a trustworthy supervised-learning pipeline built with AI
+assistance. That means a documented cohort and label, a field-by-field
+point-in-time review of which variables a lender could actually know at
+origination, preprocessing fitted only inside training folds, a temporally
+appropriate split, and a controlled comparison of model families under one
+frozen protocol. Each of these steps is where an unconstrained AI assistant
+tends to introduce silent leakage, and each is audited in
+\texttt{ai\_governance/AI\_AUDIT.md}.
 
 \subsection{Objectives and success criteria}
-\todo{Defined before the experiments, from charter section 2.4.}
+The criteria below were fixed in the project charter
+(\texttt{docs/00\_PROJECT\_CHARTER.md}, \S2.4) before any model was fitted.
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Predictive.} On the frozen test set, report average precision
+  with an uncertainty interval and compare it with the positive-rate reference
+  (15.92\,\%) and with the agreed baseline. An improvement is claimed only under
+  the decision rule frozen in the learning and testing plan before test
+  scoring.
+  \item \textbf{Methodological.} Use only reviewed origination-time features;
+  fit every learned preprocessing step on training folds; freeze the
+  train/validation/test boundaries before model selection; score the test set
+  once.
+  \item \textbf{Reproducibility.} A team member can rebuild the cohort and every
+  reported number from the documented data snapshot, pinned environment, code
+  and seeds, without the raw data being committed.
+\end{itemize}
 
 % ===========================================================================
 \section{Problem Formalisation and Methods}
@@ -110,31 +148,160 @@ Section~\ref{sec:discussion}.}
 \subsection{Data description and exploration}
 \label{sec:data}
 % Source: docs/01_DATA_DICTIONARY.md, docs/02_DATA_QUALITY_REPORT.md
-\todo{Source, snapshot, licence, size, time span. The cohort filters and what
-each one removed. Reference Figure~\ref{fig:target_over_time}.}
+We use the Lending Club accepted-loan snapshot
+\texttt{accepted\_2007\_to\_2018Q4.csv} published on Kaggle
+\citep{lendingclub_kaggle} (version~3, listed under CC0~1.0; the raw file is
+not redistributed). It contains 2{,}260{,}701 loans and 151 columns
+(1.68\,GB), issued between June 2007 and December 2018. The file is read in
+chunks; a 200{,}000-row sample alone used about 574\,MB of memory. The
+\texttt{id} column is read explicitly as a string, because pandas inferred it
+as an integer in some chunks and as a string in others
+(\texttt{AI\_AUDIT.md}, A-1). The full file contains no duplicated IDs;
+exact duplicate rows were not tested.
+
+\paragraph{Cohort and label.} Three filters define the modelling population
+(Table~\ref{tab:cohort}). The label is $y=1$ for \texttt{Charged Off} or
+\texttt{Default} and $y=0$ for \texttt{Fully Paid}. Loans that are still
+current or late have no final outcome; they are \emph{excluded}, not labelled
+negative. \texttt{Default} occurs only 40 times, so the positive class is
+almost entirely charge-offs.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lrrl}
+    \toprule
+    Filter & Rows after & Removed & Scope effect \\
+    \midrule
+    Raw snapshot & 2{,}260{,}701 & --- & --- \\
+    Term is 36 months & 1{,}609{,}754 & 650{,}947 & no conclusions on 60-month loans \\
+    Individual application & 1{,}539{,}983 & 69{,}771 & joint applications excluded \\
+    Terminal status & 1{,}004{,}500 & 535{,}483 & unresolved loans excluded (censoring) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cohort construction. Each filter is applied to the output of the
+  previous one (\texttt{src/data/cohort.py}).}
+  \label{tab:cohort}
+\end{table}
+
+\paragraph{Point-in-time review.} Of the 151 raw columns, 40 are on a leakage
+blacklist because they are recorded after origination (payments received,
+recoveries, updated FICO pulls, hardship and settlement fields). Every other
+column was checked against the official Lending Club data dictionary. Only
+fields whose definition states that they are known at application or
+origination enter the default feature set: \texttt{annual\_inc},
+\texttt{home\_ownership}, \texttt{purpose} and the two FICO range endpoints,
+plus their midpoint. The lender's own outputs (\texttt{grade},
+\texttt{sub\_grade}, \texttt{int\_rate}, \texttt{installment}) are kept for an
+opt-in sensitivity analysis only, because they encode the lender's existing
+scorecard. Fields with no documented timing are held out. This is
+deliberately conservative: an earlier AI-generated selector admitted 105
+features, 77 of them unverified (\texttt{AI\_AUDIT.md}, A-5).
+
+\paragraph{Drift over time.} Figure~\ref{fig:target_over_time} shows that the
+positive rate is not stationary. It falls from 15.8\,\% (2008) to 9.9\,\%
+(2010), rises to 19.9\,\% in 2016--2017, and drops to 12.7\,\% for 2018. The
+2018 drop is very likely an artefact of censoring rather than better
+borrowers: a 36-month loan issued in 2018 can only have a terminal status by
+the snapshot date if it was repaid early or charged off quickly, and early
+repayment favours \texttt{Fully Paid}. Loan volume is also highly uneven
+(251 loans in 2007, 282{,}787 in 2015). A random split would mix these regimes
+and overstate performance on future vintages; this is the empirical case for
+the out-of-time split of Section~\ref{sec:splitting}.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.85\textwidth]{target_over_time.png}
-  \caption{\todo{Target rate per period. Drift here is the empirical
-  justification for the splitting strategy of Section~\ref{sec:splitting}.}}
+  \caption{Positive (charge-off or default) rate by issue year in the
+  1{,}004{,}500-loan cohort, with Wilson 95\,\% intervals; bars show loans per
+  year. The dashed line is the overall rate (15.92\,\%). Drift here is the
+  empirical justification for the splitting strategy of
+  Section~\ref{sec:splitting}. Produced by notebook 2.1, \S4.1.}
   \label{fig:target_over_time}
 \end{figure}
 
 \subsubsection{Missing values}
-\todo{Extent, mechanism (MCAR / MAR / MNAR) with the evidence, and whether
-missingness is informative about the target. State the imputation rule
-\emph{and why} --- "we imputed with the median" is not a justification.}
+In the cohort, 103 columns contain missing values and 17 are entirely empty:
+sixteen joint or second-applicant fields, which cannot exist for individual
+loans, and \texttt{member\_id}, which is empty in the whole snapshot.
+\emph{We do not assume MCAR}, for three reasons. First, much of the
+missingness is structural, as with the second-applicant fields. Second, it
+depends on time (Figure~\ref{fig:missing_year}): \texttt{all\_util} is
+entirely missing for loans issued up to 2014 and is observed from 2016, and
+\texttt{desc} is absent from 2015 onwards. Missingness therefore depends on
+an observed variable, the issue date, which is MAR-like. Third, missingness is
+associated with the target. Loans with a missing \texttt{emp\_length} default
+at 23.9\,\%, against 15.4\,\% when it is present. Event-history fields such as
+\texttt{mths\_since\_last\_delinq} are probably missing because no event
+occurred, which is informative rather than random. MNAR cannot be ruled out
+for self-reported fields, but it cannot be tested from observed data.
+
+The imputation rule follows from this. Numeric features are imputed with the
+\emph{median}, because several are heavily right-skewed (for example
+\texttt{annual\_inc}, \texttt{revol\_bal}) and the median is not pulled by the
+tail. A missing-value indicator is added in the same step, so that informative
+missingness is kept as a signal instead of being imputed away. Categorical
+features receive an explicit \texttt{"MISSING"} level. Both imputers are part of
+the scikit-learn pipeline and are \emph{fitted on the training fold only}. The
+preprocessing builder returns an unfitted transformer, and a unit test checks
+this (\texttt{tests/test\_preprocessing.py}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{missingness.png}
+    \caption{Missing share of the most incomplete columns.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{missingness_by_year.png}
+    \caption{Missing share by issue year.}
+  \end{subfigure}
+  \caption{Missingness in the cohort is structural and time-dependent, which
+  rules out an MCAR assumption.}
+  \label{fig:missing_year}
+\end{figure}
 
 \subsubsection{Imbalanced data}
-\todo{Positive rate, the accuracy of a constant majority predictor, and the
-chance level of the primary metric. Then the handling strategy and why it was
-preferred to the alternatives.}
+The cohort has 159{,}871 positives and 844{,}629 negatives, a positive rate of
+15.92\,\% and a ratio of 5.28:1. A classifier that always predicts
+\emph{fully paid} reaches 84.1\,\% accuracy while detecting no default, so
+accuracy is not used as a selection metric. The chance level of the primary
+metric, average precision, equals the positive rate (0.159), and every model is
+compared against that reference. The imbalance is moderate, not extreme, so we
+keep the original class distribution and do not resample during
+preprocessing. Class weighting and a decision threshold selected on validation
+data are compared under the frozen protocol. If over- or undersampling (for
+example SMOTE \citep{chawla2002smote}) is tested, it is placed inside the
+training-fold pipeline and is never applied before the split, so that
+synthetic points cannot cross fold boundaries. Validation and test sets keep
+their natural class distribution.
 
 \subsubsection{Outliers}
-\todo{Detection method and threshold, how many were flagged, and whether they
-are data errors or genuine extremes. If you clipped, explain why the bounds
-were estimated inside the pipeline.}
+Outliers were flagged with the descriptive $1.5\times$IQR fences on a
+deterministic sample of about 10\,\% of the cohort (100{,}447 rows).
+\texttt{revol\_bal} has the most flags (6.4\,\%), followed by
+\texttt{annual\_inc} (4.8\,\%), \texttt{installment} (4.2\,\%),
+\texttt{loan\_amnt} (4.0\,\%) and each FICO endpoint (3.6\,\%)
+(Figure~\ref{fig:outliers}). None of these columns has negative values. The
+flagged values look like genuine extremes, not data errors: high incomes and
+revolving balances are plausible, loan amounts stop at the product cap, and
+FICO scores are bounded by the score scale. An IQR flag is a reason to
+investigate, not proof of an error. \textbf{No rows were removed and no values
+were clipped.} Clipping bounds computed on the full cohort would let
+validation and test data influence training. If a transformation of heavy
+tails (for example a log or quantile transform) turns out to help, it must be
+fitted inside the training-fold pipeline and selected on validation data.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{outliers.png}
+  \caption{Boxplots of selected numeric fields on the deterministic cohort
+  sample; whiskers end at the $1.5\times$IQR fences and points beyond them are
+  not drawn. Values outside the fences are flagged for review and kept.}
+  \label{fig:outliers}
+\end{figure}
 
 \subsection{Data splitting for train/test}
 \label{sec:splitting}

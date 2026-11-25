@@ -24,18 +24,29 @@ precondition: unverified fields must be held out until the owner confirms
 their timing and meaning. Preprocessing cannot make a leaky or unavailable
 feature safe.
 
+For Lending Club frames, `select_feature_columns` enforces the explicit
+`ORIGINATION_COLUMNS` allowlist in `src/config.py`. Fields outside that list
+are excluded even when their dtype and cardinality otherwise make them
+model-ready. `grade`, `sub_grade`, `int_rate` and `installment` are excluded by
+default and can be added only with `include_grey_zone=True` for a separately
+reported sensitivity run after their timing is checked. The allowlisted financial
+and credit-score attributes may proxy for protected or socioeconomic
+characteristics; the dataset has no protected-group labels for a quantitative
+fairness audit, so the results are not fairness-certified or suitable for
+deployment.
+
 ## 2. Row-wise vs. fitted transformations
 
 | Transformation | Kind | Why / where |
 |---|---|---|
 | Parse `int_rate`, `revol_util` and compatible percentage strings | Row-wise | Strip a percent sign if present, convert to numeric and divide by 100. No other rows are consulted. |
-| Parse `emp_length` to numeric years | Row-wise | Map `< 1 year` to 0.5 and `10+ years` to 10, then parse the number. |
-| Credit-history length in months | Row-wise | Difference between the issue month and earliest credit-line month; issue date remains split metadata, not a model feature. |
-| Loan-to-income ratio | Row-wise | `loan_amnt / (max(annual_inc, 0) + 1)`. |
-| Installment-to-monthly-income ratio | Row-wise | `installment / (max(annual_inc, 0) / 12 + 1)`. Inherits the grey-zone status of `installment`. |
-| FICO midpoint | Row-wise | Mean of `fico_range_low` and `fico_range_high`; verify the endpoints are available at the stated decision time. |
-| Open-to-total-account ratio | Row-wise | `open_acc / total_acc`; zero denominator becomes missing. |
-| Missingness indicators | Row-wise | Boolean missingness for selected sparse fields; assess time stability before inclusion. |
+| Parse `emp_length` to numeric years | Row-wise | Map `< 1 year` to 0.5 and `10+ years` to 10, then parse the number. The field is currently unverified and held out. |
+| Credit-history length in months | Row-wise | Difference between the issue month and earliest credit-line month; issue date remains split metadata, not a model feature. `earliest_cr_line` timing is unverified, so the derived feature is held out. |
+| Loan-to-income ratio | Row-wise | `loan_amnt / (max(annual_inc, 0) + 1)`. `loan_amnt` timing is unverified, so the derived feature is held out. |
+| Installment-to-monthly-income ratio | Row-wise | `installment / (max(annual_inc, 0) / 12 + 1)`. Available only in the opt-in grey-zone sensitivity set. |
+| FICO midpoint | Row-wise | Mean of `fico_range_low` and `fico_range_high`; both source definitions refer to the range at loan origination. Included in the allowlist. |
+| Open-to-total-account ratio | Row-wise | `open_acc / total_acc`; zero denominator becomes missing. Both inputs are currently unverified, so the derived feature is held out. |
+| Missingness indicators | Row-wise | Boolean missingness for selected sparse fields; the current Lending Club sparse-history indicators are held out with their unverified inputs. |
 | Numeric median imputation | Fitted | Median is estimated on training data by `SimpleImputer(strategy="median", add_indicator=True)`. |
 | Categorical imputation | Fitted | Constant `"MISSING"` is applied by a fitted `SimpleImputer`. |
 | One-hot vocabulary | Fitted | `OneHotEncoder(handle_unknown="ignore")` learns categories from training rows only. |
@@ -63,8 +74,8 @@ patterns; MNAR cannot be established from the observed data alone.
 | Variable type | Current treatment | Reason / caveat |
 |---|---|---|
 | Nominal, low-cardinality categories | One-hot encoding after constant imputation. | Avoids imposing an arbitrary numeric order. |
-| `emp_length` | Row-wise numeric tenure parsing; raw text excluded by feature selection. | Its natural order is retained as a numeric duration. |
-| `grade`, `sub_grade` | One-hot under the current generic categorical preprocessor. | These are ordered lender underwriting outputs, but treating them as neutral borrower traits would be misleading. Compare models with and without the grey-zone scorecard variables. |
+| `emp_length` | Parser exists, but raw and derived values are excluded by feature selection. | Timing is unverified; its numeric tenure form is not in the current allowlist. |
+| `grade`, `sub_grade` | One-hot only in the opt-in grey-zone sensitivity run. | These are ordered lender underwriting outputs, but treating them as neutral borrower traits would be misleading. Compare models with and without the scorecard variables. |
 | Unseen categories | `handle_unknown="ignore"`. | Later-only categories do not crash transform and are not learned from validation/test. |
 | High-cardinality categorical fields | `select_feature_columns` excludes categoricals with more than 60 observed levels. `title`, `desc` and `zip_code` are explicitly excluded. | Avoids unbounded one-hot expansion and limits free-text/geographic proxy risks. The 60-level cutoff is a project rule, not a statistically optimized threshold. |
 | Target/mean encoding | Not used. | It uses labels and would require inner cross-fitting inside each training fold. |

@@ -31,12 +31,12 @@ chasing the third decimal of a score.
 
 | ID | Task | Rubric link | P | Est. (h) | Owner | Depends on | Status |
 |---|---|---|---|---|---|---|---|
-| B01 | Fill `00_PROJECT_CHARTER.md` | Milestone 1 · 15 % | P0 | | O | — | ☐ |
-| B02 | Complete the data dictionary incl. availability-at-decision | Milestone 2, leakage cap | P0 | | O | B01 | ☐ |
+| B01 | Fill `00_PROJECT_CHARTER.md` | Milestone 1 · 15 % | P0 | | O | — | ☒ |
+| B02 | Complete the data dictionary incl. availability-at-decision | Milestone 2, leakage cap | P0 | | O | B01 | ☒ |
 | B03 | Freeze `04_LEARNING_TESTING_PLAN.md` | leakage cap | P0 | | C | B02 | ☐ |
 | B04 | Implement the leakage guards and their tests | criterion 2 · 5 pts | P0 | | C | B03 | ☐ |
-| B05 | Data quality report | Milestone 2 · 25 % | P1 | | O | B02 | ☐ |
-| B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | O | B05 | ☐ |
+| B05 | Data quality report | Milestone 2 · 25 % | P1 | | O | B02 | ☒ |
+| B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | O | B05 | ☒ |
 | B07 | Baseline + calibration | Milestone 2 · 25 % | P1 | | C | B06 | ☐ |
 | B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | C | B01 | ☐ |
 | B09 | AutoML v0.1 | Step 2.5 | P1 | | R | B07 | ☐ |

@@ -66,3 +66,62 @@ def test_leaky_column_cannot_reach_the_feature_matrix(toy_leaky):
 
     with pytest.raises(LeakageError):
         select_feature_columns(toy_leaky)
+
+
+def test_lending_club_features_require_timing_review():
+    """Unverified Lending Club fields stay out; scorecard fields are opt-in."""
+    from src.features.engineering import engineer_features, select_feature_columns
+
+    frame = pd.DataFrame(
+        {
+            "application_type": ["Individual", "Individual"],
+            "issue_d": pd.to_datetime(["2016-01-01", "2016-02-01"]),
+            "loan_status": ["Fully Paid", "Charged Off"],
+            "term": [" 36 months", " 36 months"],
+            "annual_inc": [60000.0, 80000.0],
+            "home_ownership": ["RENT", "MORTGAGE"],
+            "purpose": ["debt_consolidation", "credit_card"],
+            "fico_range_low": [680.0, 700.0],
+            "fico_range_high": [684.0, 704.0],
+            "loan_amnt": [10000.0, 12000.0],
+            "open_acc": [8.0, 11.0],
+            "grade": ["B", "C"],
+            "sub_grade": ["B2", "C1"],
+            "int_rate": ["10.0%", "12.0%"],
+            "installment": [320.0, 400.0],
+        }
+    )
+    engineered = engineer_features(frame)
+
+    numeric, categorical = select_feature_columns(engineered)
+    selected = set(numeric + categorical)
+    assert selected == {
+        "annual_inc",
+        "home_ownership",
+        "purpose",
+        "fico_range_low",
+        "fico_range_high",
+        "fico_mean",
+    }
+
+    numeric, categorical = select_feature_columns(
+        engineered, include_grey_zone=True
+    )
+    selected_with_grey = set(numeric + categorical)
+    assert {"grade", "sub_grade", "int_rate", "installment"} <= selected_with_grey
+    assert "installment_to_monthly_inc" in selected_with_grey
+    assert "open_acc" not in selected_with_grey
+    assert "loan_to_income" not in selected_with_grey
+
+    partial_lending_club = pd.DataFrame(
+        {"loan_amnt": [10000.0], "annual_inc": [60000.0], "open_acc": [8.0]}
+    )
+    numeric, categorical = select_feature_columns(partial_lending_club)
+    assert set(numeric + categorical) == {"annual_inc"}
+
+    generic_frame = pd.DataFrame(
+        {"amount": [1.0, 2.0], "income": [3.0, 4.0], "category": ["a", "b"]}
+    )
+    numeric, categorical = select_feature_columns(generic_frame)
+    assert set(numeric) == {"amount", "income"}
+    assert set(categorical) == {"category"}
