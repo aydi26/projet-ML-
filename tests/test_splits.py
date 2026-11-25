@@ -9,8 +9,6 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-pytestmark = pytest.mark.skip(reason="TODO(M2): implement src/validation/splits.py")
-
 
 def test_splits_are_chronological(toy_timeseries):
     """train < valid < test, with no overlap."""

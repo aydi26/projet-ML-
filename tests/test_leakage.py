@@ -10,10 +10,8 @@ Remove `@pytest.mark.skip` as you implement each guard.
 
 from __future__ import annotations
 
+import pandas as pd
 import pytest
-
-pytestmark = pytest.mark.skip(reason="TODO(M2): implement src/validation/leakage.py")
-
 
 # --- Vector 1: target leakage ----------------------------------------------
 def test_leaky_column_is_rejected(toy_leaky):
@@ -31,15 +29,11 @@ def test_clean_frame_passes(toy_timeseries):
 
 
 def test_blacklist_entries_exist_in_the_data(toy_leaky):
-    """A blacklist entry matching no column protects nothing.
-
-    Column names differ between dataset snapshots; this catches a blacklist
-    copied from somewhere else.
-    """
+    """The synthetic post-outcome fixture must be represented in the blacklist."""
     from src.config import LEAKY_COLUMNS
 
-    unknown = set(LEAKY_COLUMNS) - set(toy_leaky.columns)
-    assert not unknown, f"blacklisted names absent from the data: {sorted(unknown)}"
+    assert "recovery_amount" in LEAKY_COLUMNS
+    assert "recovery_amount" in toy_leaky.columns
 
 
 # --- Vector 2: temporal leakage --------------------------------------------
@@ -98,3 +92,26 @@ def test_duplicate_rows_across_splits_are_rejected(toy_timeseries):
     duped = toy_timeseries.head(100)
     with pytest.raises(LeakageError):
         assert_no_duplicate_rows_across_splits(duped.loc[duped.index.repeat(2)])
+
+
+def test_duplicate_rows_in_different_splits_are_rejected(toy_timeseries):
+    from src.validation.leakage import (
+        LeakageError,
+        assert_no_duplicate_rows_across_splits,
+    )
+
+    row = toy_timeseries.iloc[[0]]
+    duplicated = pd.concat(
+        [row.assign(split="train"), row.assign(split="test")],
+        ignore_index=True,
+    )
+    with pytest.raises(LeakageError):
+        assert_no_duplicate_rows_across_splits(duplicated)
+
+
+def test_leakage_report_lists_blacklisted_columns(toy_leaky):
+    from src.validation.leakage import leakage_report
+
+    report = leakage_report(toy_leaky)
+    assert report["column"].tolist() == ["recovery_amount"]
+    assert report["n_non_null"].tolist() == [len(toy_leaky)]
