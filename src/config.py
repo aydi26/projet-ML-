@@ -32,7 +32,7 @@ SEED = 42
 
 # --- Dataset (Lending Club 2007-2018Q4) --------------------------------------
 KAGGLE_DATASET = "wordsforthewise/lending-club"
-RAW_FILENAME = "accepted_2007_to_2018Q4.csv"
+RAW_FILENAME = "accepted_2007_to_2018Q4.csv.gz"
 
 # --- Target ------------------------------------------------------------------
 # Only resolved terminal loan statuses are retained to avoid right-censoring bias.

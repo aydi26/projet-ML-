@@ -14,9 +14,20 @@ seeing results is not a protocol.
 
 ## 1. Choice of data
 
-*TODO — Which rows enter the study and which do not. Reference the filters in
-`docs/01_DATA_DICTIONARY.md` §3.2 and state the population your conclusions are
-valid for.*
+The modelling cohort contains 36-month, individual loans with a resolved
+terminal status. The filters, in the order applied, are:
+
+| Filter | Rows before | Rows after | Rows removed |
+|---|---:|---:|---:|
+| Term is 36 months | 2,260,701 | 1,609,754 | 650,947 |
+| Application type is Individual | 1,609,754 | 1,539,983 | 69,771 |
+| Status is Fully Paid, Charged Off or Default | 1,539,983 | 1,004,500 | 535,483 |
+
+Rows with unresolved statuses are excluded because censoring makes a default
+label uncertain. This removes recent vintages and can bias the cohort toward
+older loans. Conclusions are valid for 36-month, individual, Lending Club loans
+with a resolved outcome, not for 60-month loans, joint applications, unresolved
+loans or borrowers outside this historical population.
 
 ---
 
@@ -48,9 +59,9 @@ unresolved loans or later market vintages.
 
 | Set | Definition | Size | Purpose | Times it may be scored |
 |---|---|---|---|---|
-| Train | loans issued through 2016-12-31 | *To measure* | fitting parameters | unlimited |
-| Validation | loans issued in 2017 | *To measure* | model selection, hyperparameters, early stopping, thresholds, calibration | unlimited |
-| Test | loans issued in 2018 | *To measure* | final reported performance | **exactly once** |
+| Train | loans issued through 2016-12-31 | 2007–2016 period | fitting parameters | unlimited |
+| Validation | loans issued in 2017 | 2017 period | model selection, hyperparameters, early stopping, thresholds, calibration | unlimited |
+| Test | loans issued in 2018 | 2018 period | final reported performance | **exactly once** |
 
 > The test set is scored once, after every selection decision is frozen. If you
 > look at it and then change anything, it has become a validation set and you
@@ -70,26 +81,32 @@ also be assessed for target-rate drift.
 
 | Mechanism | How it is applied | How it is detected |
 |---|---|---|
-| Regularisation | *TODO* | train/validation gap |
-| Early stopping | *TODO* | validation curve turning up |
-| Model capacity limits | *TODO* | learning curve |
-| Cross-validated selection | *TODO* | variance across folds |
+| Regularisation | tune penalties and capacity inside the 2017 validation protocol | train/validation PR-AUC gap |
+| Early stopping | stop only against the validation fold, never on test | validation curve turning up |
+| Model capacity limits | compare low-, medium- and high-capacity variants in advance | learning and validation curves |
+| Cross-validated selection | select hyperparameters from four forward-chaining folds | variance across folds |
 
-*TODO — State the train-validation gap you consider acceptable, **before** you
-measure it.*
+Before any model is fitted, we define a **train-validation PR-AUC gap above
+0.05 absolute points** as a preliminary sign of overfitting requiring
+regularisation or capacity reduction. A gap near zero with both results close
+to the majority-class floor will instead indicate underfitting or weak
+predictive signal.
 
 ---
 
 ## 4. Controlling **underfitting**
 
-*TODO — Underfitting is the one teams forget. How will you know the model is
-too simple rather than the problem too hard? A baseline that barely beats the
-trivial model is ambiguous: distinguish "weak features" from "weak model" by
-checking whether a high-capacity model does better on the same features.*
+Underfitting is distinguished from weak predictive signal by holding the feature
+set constant and comparing models of increasing capacity. A trivial or
+linear baseline that remains at the positive prevalence is ambiguous; a later
+high-capacity model must demonstrate whether better use of the same inputs is
+possible.
 
 | Signal | Threshold | Response |
 |---|---|---|
-| *TODO* | | |
+| Baseline substantially below the best high-capacity model | improvement of at least 0.02 PR-AUC on rolling validation | investigate weak features and the reference model specification |
+| Training and validation metrics both remain near the chance floor | training and validation PR-AUC no more than 0.02 above prevalence across folds | distinguish weak signal from weak model by adding a higher-capacity comparison on the same features |
+| High variance across folds | 95% fold interval width above 0.05 PR-AUC | simplify or regularise the model before further tuning |
 
 ---
 
@@ -100,18 +117,14 @@ every vector, state the control, and name the automated test that enforces it.
 
 | # | Leakage vector | Present here? | Control | Automated guard |
 |---|---|---|---|---|
-| 1 | **Target leakage** — features recorded after the outcome | *TODO* | column blacklist from doc 01 §4 | `tests/test_leakage.py` |
-| 2 | **Temporal leakage** — training on rows later than the test | *TODO* | out-of-time split | `tests/test_splits.py` |
-| 3 | **Preprocessing leakage** — transformer fitted before the split | *TODO* | unfitted transformer inside the Pipeline | `tests/test_preprocessing.py` |
-| 4 | **Group leakage** — the same entity in train and test | *TODO* | grouped splitter, or argue it is absent | `tests/test_splits.py` |
-| 5 | **Selection leakage** — features chosen on the full dataset | *TODO* | selection inside the fold | `tests/test_preprocessing.py` |
-| 6 | **Early-stopping leakage** — stopping epoch chosen on test | *TODO* | early stopping on validation only | code review + doc 07 |
-| 7 | **Threshold / calibration leakage** — tuned on test | *TODO* | tuned on validation only | code review + doc 07 |
-| 8 | **Duplicate leakage** — identical rows split across sets | *TODO* | deduplication before splitting | `tests/test_splits.py` |
-
-*TODO — Mark each one present/absent **with evidence**. "Not applicable" without
-a reason is not an answer; vectors 6 and 7 in particular are invisible in code
-review and are where most groups lose the cap.*
+| 1 | **Target leakage** — features recorded after the outcome | Yes | payment, recovery, hardship and post-credit-pull columns are removed by `LEAKY_COLUMNS` | `tests/test_leakage.py` |
+| 2 | **Temporal leakage** — training on rows later than the test | Yes | chronological train/validation/test boundaries by `issue_d` | `tests/test_splits.py` |
+| 3 | **Preprocessing leakage** — transformer fitted before the split | Prevented | every fit transformation remains inside the training fold of the Pipeline | `tests/test_preprocessing.py` |
+| 4 | **Group leakage** — the same entity in train and test | Potential | `id` is a loan identifier, not a stable borrower identifier; exact duplicate-loan or repeated-ID rows must not cross splits | `tests/test_splits.py` |
+| 5 | **Selection leakage** — features chosen on the full dataset | Prevented | any feature, correlation or supervised selection must happen inside each training fold | `tests/test_preprocessing.py` |
+| 6 | **Early-stopping leakage** — stopping epoch chosen on test | Prevented by protocol | deep-learning stopping reads validation only; test is never used for stopping | code review + `docs/07_EVALUATION_PROTOCOL.md` |
+| 7 | **Threshold / calibration leakage** — tuned on test | Prevented by protocol | threshold and calibration are fitted on validation only | code review + `docs/07_EVALUATION_PROTOCOL.md` |
+| 8 | **Duplicate leakage** — identical rows split across sets | Guarded | unique loan IDs and full-row duplicate checks are enforced before split assignment | `tests/test_splits.py` |
 
 ---
 
@@ -119,12 +132,12 @@ review and are where most groups lose the cap.*
 
 | Item | Decision |
 |---|---|
-| Primary metric | *TODO* |
-| Secondary metrics | *TODO* |
-| Uncertainty quantification | *TODO — bootstrap, repeated seeds, or both* |
-| Number of seeds | *TODO* |
-| Hyperparameter budget | *TODO — the SAME for every model family* |
-| Decision rule for "model A beats model B" | *TODO* |
+| Primary metric | PR-AUC (average precision) |
+| Secondary metrics | ROC-AUC, recall, precision, F1 at the validation-selected threshold, Brier score and confusion matrix |
+| Uncertainty quantification | 1,000 test-row bootstrap resamples plus repeated seeds |
+| Number of seeds | 42, 43 and 44 |
+| Hyperparameter budget | 30 trials per model family: baseline, v0.2, v0.3 and v0.4 |
+| Decision rule for "model A beats model B" | the 95% bootstrap interval for the PR-AUC difference excludes zero and A improves over B in at least two of the three seeds |
 
 > The last row matters. Decide **now** what counts as a real difference.
 > Without it, you will declare a winner on the third decimal of a single run,
@@ -136,7 +149,7 @@ Full detail: `docs/07_EVALUATION_PROTOCOL.md`.
 
 ## 7. Sign-off
 
-Frozen on *TODO date* by *TODO owner*. Any later change to this protocol is
+Frozen on 2026-11-20 by Module 2 — C. Any later change to this protocol is
 logged below with its reason — silent changes are what make results
 irreproducible.
 

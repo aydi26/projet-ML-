@@ -8,6 +8,7 @@ balanced?) are checked by `scripts/check_compliance.py` and by you.
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,14 +40,20 @@ def test_requirements_are_pinned():
 
 def test_raw_data_is_not_committed():
     """Large data files in git break the clone and bloat the archive."""
+    tracked = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "--", "data"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
     offenders = [
-        p.relative_to(ROOT)
-        for p in (ROOT / "data").rglob("*")
-        if p.is_file() and p.name != ".gitkeep"
+        Path(path)
+        for path in tracked
+        if Path(path).name != ".gitkeep"
     ]
     assert not offenders, (
-        f"data/ should contain only .gitkeep markers, found: {offenders}. "
-        "Check .gitignore before committing."
+        f"data/ contains tracked files other than .gitkeep: {offenders}. "
+        "Remove them from Git tracking and keep them ignored locally."
     )
 
 
