@@ -175,7 +175,7 @@ every vector, state the control, and name the automated test that enforces it.
 | 5 | **Selection leakage** — features chosen on the full dataset | Prevented | any feature, correlation or supervised selection must happen inside each training fold | `tests/test_preprocessing.py` (no dedicated test yet — open) |
 | 6 | **Early-stopping leakage** — stopping epoch chosen on test | Prevented by protocol | deep-learning stopping reads validation only; test is never used for stopping | code review; `docs/07` section 2 is still empty, so section 6 below is the binding record |
 | 7 | **Threshold / calibration leakage** — tuned on test | Prevented by protocol | threshold and calibration are fitted on validation only | code review; `docs/07` section 2 is still empty, so section 6 below is the binding record |
-| 8 | **Duplicate leakage** — identical rows split across sets | Guard implemented, **not yet executed on the cohort** | `assert_no_duplicate_rows_across_splits` compares feature columns only (including `id` made it vacuous, since `id` is unique per loan) | `tests/test_leakage.py` on fixtures; the cohort run is still to be done |
+| 8 | **Duplicate leakage** — identical rows split across sets | **Executed on the cohort** (2026-11-25) | `assert_no_duplicate_rows_across_splits` compares the 111 borrower attributes, excluding `META_COLUMNS` and `split`; no duplicate row crosses a boundary. Running it on the six modelling features instead reports 32,308 crossing groups, which are different borrowers in the same income and FICO band, not duplicates | `tests/test_leakage.py` on fixtures + `scripts/run_baseline.py` on the cohort |
 
 ---
 

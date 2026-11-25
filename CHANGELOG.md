@@ -11,7 +11,7 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 ## [Unreleased] — scaffolding
 
 - Repository structure, documentation templates, notebook outlines
-- Baseline (logistic regression + calibration) implemented in `src/models/baseline.py`; not yet fitted on the corrected split
+- Baseline (logistic regression + calibration) implemented in `src/models/baseline.py` and fitted on the corrected split by `scripts/run_baseline.py` (seed 42): validation average precision 0.2095 [0.2055, 0.2139] against a 0.1512 chance level, ROC-AUC 0.6230, Brier 0.1257, ECE 0.0166. It loses to Lending Club's own grade (0.2309) by -0.0214 [-0.0253, -0.0176]. Card: `docs/05_BASELINE_CARD.md`. The test block has not been scored
 
 ---
 

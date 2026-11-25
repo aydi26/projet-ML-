@@ -194,14 +194,14 @@ why the window closes at the end of 2015.
         5.5\,\% (grade A) to 40.2\,\% (grade G), and the grade ordering alone reaches 0.231
         average precision (ROC-AUC 0.664) on the validation block.
   \item \textbf{No single borrower feature comes close to the lender's own scorecard.}
-        Sign-aligned univariate ROC-AUC on the training block: interest rate 0.656 (the platform's
-        own price), FICO 0.600, accounts opened in the last 24 months 0.581, annual income 0.576,
-        debt-to-income 0.567. The problem is genuinely multivariate.
+        Sign-aligned univariate ROC-AUC on the training block: interest rate 0.647 (the platform's
+        own price), FICO 0.597, annual income 0.585, accounts opened in the last 24 months 0.568,
+        debt-to-income 0.563. The problem is genuinely multivariate.
   \item \textbf{Missingness is structural, and three defects were found by checking.} In the raw
         file, 44 of the 151 columns are more than half empty --- mostly joint-applicant or
         hardship fields that exist only for a small subpopulation. Inside the cohort the
         structurally absent fields stay at 100\,\% while the remaining candidates top out at
-        13.4\,\%, and that absence is informative, so it will be imputed inside the pipeline with
+        11.7\,\%, and that absence is informative, so it will be imputed inside the pipeline with
         an explicit missingness indicator rather than silently filled. We also found 33 aggregate
         rows that are not loans, a \texttt{member\_id} column
         that is 100\,\% empty, and a \texttt{policy\_code} column that is constant.

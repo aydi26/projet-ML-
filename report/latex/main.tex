@@ -151,7 +151,7 @@ Section~\ref{sec:discussion}.}
 We use the Lending Club accepted-loan snapshot
 \texttt{accepted\_2007\_to\_2018Q4.csv} published on Kaggle
 \citep{lendingclub_kaggle} (version~3, listed under CC0~1.0; the raw file is
-not redistributed). It contains 2{,}260{,}701 loans and 151 columns
+not redistributed). It contains 2{,}260{,}701 data lines and 151 columns, of which 2{,}260{,}668 are loans (33 are per-quarter funding aggregates),
 (1.68\,GB), issued between June 2007 and December 2018. The file is read in
 chunks; a 200{,}000-row sample alone used about 574\,MB of memory. The
 \texttt{id} column is read explicitly as a string, because pandas inferred it
@@ -266,7 +266,7 @@ this (\texttt{tests/test\_preprocessing.py}).
 \subsubsection{Imbalanced data}
 The cohort has 159{,}871 positives and 844{,}629 negatives, a positive rate of
 15.92\,\% and a ratio of 5.28:1. A classifier that always predicts
-\emph{fully paid} reaches 84.1\,\% accuracy while detecting no default, so
+\emph{fully paid} reaches 85.97\,\% accuracy while detecting no default, so
 accuracy is not used as a selection metric. The chance level of the primary
 metric, average precision, equals the positive rate (0.159), and every model is
 compared against that reference. The imbalance is moderate, not extreme, so we

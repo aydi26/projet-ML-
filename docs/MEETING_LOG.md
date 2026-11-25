@@ -64,8 +64,11 @@ Keep entries short. Five lines per meeting is enough.
   (0.231 AP). O to rule on promoting the bureau fields (`dti`, `revol_util`,
   `inq_last_6mths`, `acc_open_past_24mths`, `open_acc`, `total_acc`, `pub_rec`,
   `delinq_2yrs`, `mort_acc`, `loan_amnt`) — this is a point-in-time judgement,
-  deliberately left to the module owner.
-- C to re-fit the baseline on the corrected split; `docs/05` is marked stale.
+  deliberately left to the module owner. **Measured 2026-11-25:** the 21-field sensitivity
+  run reaches 0.2510 average precision, so the allowlist costs 0.042 and is the difference
+  between losing to the grade and beating it.
+- **Closed 2026-11-25:** the baseline was re-fitted on the corrected split and `docs/05` now
+  carries the measured run (validation average precision 0.2095 [0.2055, 0.2139]).
 - C, R and A each still owe one PROMPT_LOG entry and one AI_AUDIT finding.
 
 ---

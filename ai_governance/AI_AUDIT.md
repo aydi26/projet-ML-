@@ -108,7 +108,7 @@ copy. An entry you did not reproduce is a fabricated result.
 > O ran the cohort command and reported PyArrow's `ArrowInvalid`: it could not convert `'39310118'` from string to `int64` in column `id`.
 
 **Measured impact**
-> Before the fix, cohort construction failed during Parquet caching. After reading `id` as pandas string dtype, the synthetic regression case preserved the late string ID through the Parquet round-trip; the full cohort rebuild succeeded with 1,004,500 rows.
+> Before the fix, cohort construction failed during Parquet caching. After reading `id` as pandas string dtype, the synthetic regression case preserved the late string ID through the Parquet round-trip; the full cohort rebuild succeeded with 1,004,500 rows (the pre-window cohort of 2026-11-21; the same build now yields 589,249 rows after the maturity window added on 2026-11-25).
 
 **Fix applied**
 ```python

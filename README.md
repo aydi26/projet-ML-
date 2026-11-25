@@ -61,7 +61,7 @@ tests/                leakage, splits, preprocessing, metrics, baseline, cohort,
                       plotting, reproducibility, compliance
 report/               latex/ · figures/ · Report_Group_XX.pdf
 ai_governance/        CONTRIBUTIONS · PROMPT_LOG · AI_AUDIT · prompts/
-scripts/              download_data · run_automl · make_submission
+scripts/              download_data · run_baseline · run_automl · make_submission
                       · check_compliance
 ```
 
