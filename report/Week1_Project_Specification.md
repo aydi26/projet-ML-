@@ -73,9 +73,9 @@ snapshot of the "same" dataset silently changes every number we report.
 | | |
 |---|---|
 | Name | Lending Club accepted loans, 2007–2018 Q4 (published loan book of a US lender) |
-| Access | Hugging Face mirror `codesignal/lending-club-loan-accepted`, licence CC0 1.0 |
+| Access | Kaggle `wordsforthewise/lending-club` (version 3), also mirrored uncompressed at Hugging Face `codesignal/lending-club-loan-accepted`; listing metadata gives CC0 1.0 |
 | File | `accepted_2007_to_2018Q4.csv` — 1.56 GiB, SHA-256 `3eae03c2…33d1f36a` |
-| Raw size | 2,260,668 loans × 151 columns, June 2007 to December 2018 |
+| Raw size | 2,260,701 data lines (2,260,668 loans + 33 aggregate rows) × 151 columns, June 2007 to December 2018 |
 
 We chose it for four reasons. Every loan carries its origination month, so an out-of-time split is
 possible — without it the research question cannot even be asked. A large block of the 151 columns
@@ -106,10 +106,10 @@ resolved-status filter keeps essentially all of the 2012-2015 issuance but only 
 
 ## 4. Initial exploratory analysis
 
-1. **The default rate drifts inside our window**, from 11.8 % (December 2013) to 15.6 % (June 2012).
-   A random split would leak future conditions into training; this alone justifies an out-of-time
-   protocol.
-2. **Volume grows tenfold** over the window (about 2,000 loans a month in early 2012 against 30,000
+1. **The default rate drifts inside our window**: 13.8 % for the January 2012 vintage, down to
+   11.8 % at the end of 2013, back up to 15.6 % by December 2015. A random split would leak future
+   conditions into training; this alone justifies an out-of-time protocol.
+2. **Volume grows fifteenfold** over the window (about 2,000 loans a month in early 2012 against 30,000
    in late 2015), so the split is defined by date rather than by a share of rows:
 
    | Block | Vintages | Loans | Default rate |
@@ -119,15 +119,18 @@ resolved-status filter keeps essentially all of the 2012-2015 issuance but only 
    | Test | 2015-07 to 2015-12 | 161,997 | 14.70 % |
 
 3. **The lender's own grade is a strong benchmark.** Default rates rise monotonically from 5.5 %
-   (grade A) to 40.2 % (grade G), and the grade ordering alone reaches 0.231 average precision (ROC-AUC 0.670)
-   on the test block.
-4. **No single raw feature comes close.** Sign-aligned univariate AUC: interest rate 0.656, FICO
+   (grade A) to 40.2 % (grade G), and the grade ordering alone reaches 0.231 average precision (ROC-AUC 0.664)
+   on the validation block.
+4. **No single borrower feature comes close to the lender's own scorecard.** Sign-aligned
+   univariate ROC-AUC on the training block: interest rate 0.656 (the platform's own price), FICO
    0.600, accounts opened in the last 24 months 0.581, annual income 0.576, debt-to-income 0.567.
    The problem is genuinely multivariate.
 5. **Missingness is structural, and three defects were found by checking.** In the raw file, 44 of
-   the 151 columns are more than half empty — almost all joint-applicant or hardship fields that
-   exist only for a small subpopulation — while inside the cohort missingness is mild (at most
-   6.7 %) and informative, so it will be encoded rather than imputed. We also found 33 aggregate
+   the 151 columns are more than half empty — mostly joint-applicant or hardship fields that
+   exist only for a small subpopulation. Inside the cohort the structurally absent fields stay at
+   100 % while the remaining candidates top out at 13.4 %, and that absence is informative, so it
+   will be imputed inside the pipeline with an explicit missingness indicator rather than silently
+   filled. We also found 33 aggregate
    rows that are not loans, a `member_id` column that is 100 % empty, and a `policy_code` column
    that is constant.
 
@@ -144,19 +147,21 @@ level in each block — it equals that block's own prevalence, so the test refer
 single cohort-wide figure. "A beats B" means the 95 % bootstrap interval *on the difference*
 excludes zero, which is not the same test as two individual intervals failing to overlap.
 
-| Baseline (test block, 2015-H2) | Avg. precision | ROC-AUC |
+| Reference (validation block, 2015-H1) | Avg. precision | ROC-AUC |
 |---|---:|---:|
-| Chance (block prevalence) | 0.147 | 0.500 |
-| Lending Club grade (A–G) | 0.231 | 0.670 |
-| Lending Club interest rate | **0.253** | **0.681** |
+| Chance (block prevalence) | 0.151 | 0.500 |
+| Lending Club grade (A–G) | 0.231 | 0.664 |
+| Lending Club interest rate | **0.252** | **0.675** |
 
 These are not literature values: we computed them this week on our own cohort and split. A model
-that cannot beat 0.253 average precision adds nothing to what the lender already knew. Both are *grey-zone* features
+that cannot beat 0.252 average precision adds nothing to what the lender already knew. The test
+block is deliberately absent from this table: it is scored once, in week 4. Both are *grey-zone* features
 — available at decision time, but encoding the platform's own scorecard — so we will report two
 variants, with and without them, rather than quietly keeping the flattering one.
 
-**The project succeeds if** (i) the final model beats the 0.253 average-precision baseline, with the
-bootstrap interval on the difference excluding zero, (ii) no transformation is ever fitted outside the pipeline and the temporal
+**The project succeeds if** (i) the final model beats the 0.252 average-precision reference, with
+the bootstrap interval on the difference excluding zero and an improvement in at least two of the
+three seeds, (ii) no transformation is ever fitted outside the pipeline and the temporal
 split is enforced by an automated test, and (iii) a clean clone of the repository reproduces every
 reported figure. Loss-given-default modelling, rate optimisation, 60-month loans, reject inference
 and fairness remediation are explicitly out of scope.
@@ -168,7 +173,7 @@ and fairness remediation are explicitly out of scope.
 | 1 | Definition and dataset | this specification; snapshot collected and verified; initial exploratory analysis | Oussama |
 | 2 | Preparation and baseline | availability-at-decision audit of all 151 columns; justified preprocessing; frozen split protocol; logistic-regression baseline; state-of-the-art benchmarks | Oussama, Clément |
 | 3 | Models and experiments | AutoML v0.1 to v0.3 (standard, tuned, ensemble); evaluation protocol and risk register; v0.4, one out-of-course deep tabular model | Richard, Adrian |
-| 4 | Report and defense | comparison against both baselines with confidence intervals; leakage-inflation measurement; report in English; governance files | all |
+| 4 | Report and defence | comparison against both baselines with confidence intervals; leakage-inflation measurement; report in English; governance files | all |
 
 Three risks are already on the register: target leakage through a post-outcome column, which would
 invalidate every result; a preprocessing step fitted before the split, which produces optimistic and

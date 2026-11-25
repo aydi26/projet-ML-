@@ -266,7 +266,7 @@ including a feature in a temporal model.
 |---|---:|
 | Positive rate | 82,689 / 589,249 = 14.03% in the modelling cohort (159,871 / 1,004,500 = 15.915% before the maturity window) |
 | Negative:positive ratio | 844,629:159,871 = 5.28:1 |
-| Accuracy of always-negative predictor | 84.085% |
+| Accuracy of always-negative predictor | 85.97% |
 | Random-ranking average-precision reference | The prevalence of the block being scored: train 13.25%, validation 15.12%, test 14.70% |
 
 Accuracy alone is misleading: the constant negative predictor obtains 84.1%
@@ -361,7 +361,7 @@ validation data under Module 2's protocol.
   filtered 36-month individual terminal-outcome cohort contains 1,004,500 loans,
   and 589,249 once restricted to vintages matured before the snapshot.
 - The positive rate is 14.03% in the modelling cohort; an always-negative classifier already reaches
-  84.085% accuracy, so accuracy alone is not an acceptable success metric.
+  85.97% accuracy, so accuracy alone is not an acceptable success metric.
 - Missingness is often structural or time-dependent, and several apparently
   informative missingness indicators belong to post-outcome fields that must
   not enter the model.

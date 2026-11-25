@@ -1,0 +1,308 @@
+% ---------------------------------------------------------------------------
+% ML-2026 — Week 2 deliverable: Data Preparation and Baseline
+% ESILV — Machine Learning 2026 — N. Mellouli
+%
+% Compile:  tectonic week2_baseline.tex
+%           latexmk -pdf week2_baseline.tex
+% ---------------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+\captionsetup{font=small, labelfont=bf}
+\setlist[itemize]{leftmargin=1.3em, itemsep=1.5pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=1.5pt, topsep=3pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.4em}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\parskip}{0.38em}
+\setlength{\parindent}{0pt}
+
+\newenvironment{keypoint}
+  {\par\smallskip\noindent\hrule\medskip\itshape\small}
+  {\par\medskip\noindent\hrule\smallskip}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Data Preparation and Baseline\par}
+  \vspace{0.3em}
+  {\large Predicting Consumer-Loan Default at Origination --- Week 2\par}
+  \vspace{0.8em}
+  {\normalsize Clément \quad$\cdot$\quad Richard \quad$\cdot$\quad Oussama \quad$\cdot$\quad Adrian\par}
+  \vspace{0.3em}
+  {\small Major: Data \& Artificial Intelligence\\
+   ESILV --- Machine Learning 2026 --- N.~Mellouli --- 25 November 2026\par}
+\end{center}
+\vspace{0.4em}
+\hrule
+\vspace{0.7em}
+
+{\small\textbf{Artefacts.} Clean dataset \texttt{data/interim/cohort.parquet}
+(589{,}249 $\times$ 112, rebuilt by \texttt{src.data.cohort.build\_cohort}).
+Baseline implementation \texttt{src/models/baseline.py}, run end to end by
+\texttt{python scripts/run\_baseline.py}. Results
+\texttt{experiments/results/week2\_baseline.json}. Every figure in this document
+comes from those three.}
+
+% ============================================================================
+\section{Cleaning and preprocessing}
+
+The raw snapshot is 2{,}260{,}701 data lines; 33 of them are per-quarter
+\texttt{Total amount funded in policy code 1: \ldots} aggregates rather than
+applications, which is also why \texttt{id} parses as mixed numeric and string.
+Dropping them leaves 2{,}260{,}668 loans, reduced to the modelling cohort by
+four documented filters (36-month term, individual applications, resolved
+terminal status, and origination inside the maturity window 2012-01\,--\,2015-12
+so that every loan has had the full 36 months to default): \textbf{589{,}249
+loans, 14.03\,\% charged off}.
+
+Cleaning decisions, each taken from a measurement rather than a habit:
+
+\begin{itemize}
+  \item \textbf{17 columns are 100\,\% empty and are dropped} --- \texttt{member\_id}
+        (scrubbed at source) and the \texttt{*\_joint} / \texttt{sec\_app\_*}
+        block, which cannot exist once the cohort keeps individual applications
+        only. The emptiness is a logical consequence of our own filter.
+  \item \textbf{14 columns are collected only from December 2015 and are dropped.}
+        \texttt{open\_acc\_6m} and its eleven siblings, \texttt{il\_util} and
+        \texttt{mths\_since\_rcnt\_il} are 97.5\,\% missing, and every observed
+        value sits in a single month. Their apparent association with the target
+        (1.57\,pp) collapses to 0.02\,pp once the comparison is made inside
+        2015-12: it is vintage composition, not credit risk.
+  \item \textbf{\texttt{desc} is dropped without a missingness flag.} The free-text
+        field was discontinued in April 2014 (39 of 282{,}787 loans in 2015 have
+        it), so a \texttt{has\_desc} indicator would encode the origination era
+        and be constant at scoring time.
+  \item \textbf{Four columns are constant} (\texttt{term}, \texttt{policy\_code},
+        \texttt{application\_type}, \texttt{disbursement\_method}) and carry no
+        variance to model.
+  \item \textbf{Post-outcome columns never enter the frame.} Payments,
+        recoveries, settlements, hardship records and the last credit pull are
+        removed by the blacklist in \texttt{src/config.py}, which is asserted
+        against the raw header by a test --- a misspelled entry would protect
+        nothing. \texttt{funded\_amnt} is \emph{not} in that list: it is committed
+        at listing and equal to \texttt{loan\_amnt} on every sampled row, so it is
+        dropped as redundant, which is a different and defensible reason.
+\end{itemize}
+
+Everything that \emph{learns} from the data is inside the \texttt{Pipeline} and
+therefore sees training rows only: a median imputer with a missingness indicator
+and a \texttt{StandardScaler} on the numeric branch, a constant \texttt{"MISSING"}
+fill and a one-hot encoder with \texttt{handle\_unknown="ignore"} on the
+categorical branch. \texttt{build\_preprocessor} returns the transformer
+\emph{unfitted} and a test asserts it. The median is preferred to the mean
+because the financial fields are right-skewed; scaling is required because the
+$L_2$ penalty is not scale-invariant and \texttt{annual\_inc} and
+\texttt{fico\_mean} differ by two orders of magnitude; one-hot rather than
+ordinal codes because a linear model would read an integer code as an ordering
+that does not exist for \texttt{purpose} or \texttt{home\_ownership}.
+
+% ============================================================================
+\section{Features, missing values and target distribution}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{w2_fig01_target_distribution.png}
+\caption{Class balance and default rate per issue quarter, with the frozen split
+boundaries. The rate falls to 11.9\,\% in 2013Q4 and rises about three points
+into 2015 --- drift inside the modelling window, which is what makes an
+out-of-time protocol necessary.}
+\end{figure}
+
+\textbf{Target.} 82{,}685 defaults in 589{,}249 loans, \textbf{14.03\,\%}, an
+imbalance of 6.1 negatives per positive. \emph{We do not resample and do not use
+class weights.} With 40{,}596 positive events in the training block against
+roughly twenty predictors this is nowhere near the data-scarcity regime where
+SMOTE helps, and both resampling and \texttt{class\_weight="balanced"} shift the
+intercept, distorting the probability level that the pricing decision needs.
+Imbalance is handled where it belongs: in the metric (section 5).
+
+\textbf{Missing values} are structural, not random, and split into three
+behaviours. The \texttt{mths\_since\_*} recency fields are missing precisely when
+the event is absent from the credit file --- \texttt{mths\_since\_last\_record} is
+missing exactly when \texttt{pub\_rec = 0}, 491{,}848 rows with no exception ---
+so the gap means ``no public record'' and the borrower is \emph{less} risky
+($-$2.4\,pp after adjusting for vintage). The employment pair is the opposite and
+the strongest missingness signal in the dataset: loans with no stated
+\texttt{emp\_length} default at \textbf{20.52\,\%} against 13.62\,\% when it is
+stated, stable in every year. Both groups are imputed \emph{with an explicit
+indicator}. The third group --- the \texttt{tot\_cur\_bal} and \texttt{mort\_acc}
+bureau aggregates, 1--3.9\,\% missing --- is a pre-September-2012 backfill
+artefact with a target difference below 0.9\,pp; here an indicator would merely
+encode ``issued before 2012-09'', so the values are imputed without one.
+
+\textbf{Features.} Measured on the training block, with the chance level at
+0.1325 average precision:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Origination-time feature & Avg.\ precision & ROC-AUC & Direction of risk\\
+\midrule
+\texttt{int\_rate} (grey zone)      & 0.2020 & 0.6467 & higher\\
+\texttt{fico\_range\_low}           & 0.1667 & 0.5966 & lower\\
+\texttt{annual\_inc}                & 0.1690 & 0.5846 & lower\\
+\texttt{acc\_open\_past\_24mths}    & 0.1604 & 0.5675 & higher\\
+\texttt{dti}                        & 0.1606 & 0.5627 & higher\\
+\texttt{mort\_acc}                  & 0.1508 & 0.5579 & lower\\
+\texttt{inq\_last\_6mths}           & 0.1472 & 0.5445 & higher\\
+\texttt{revol\_util}                & 0.1470 & 0.5392 & higher\\
+\texttt{open\_acc}, \texttt{delinq\_2yrs}, \texttt{installment} & 0.132--0.134 & 0.503--0.506 & none univariately\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two pairs are collinear by construction and one of each is removed:
+\texttt{fico\_range\_high} is \texttt{fico\_range\_low} plus four points
+($r = 0.99999996$), and with the term fixed at 36 months \texttt{installment} is
+the annuity of \texttt{loan\_amnt} and \texttt{int\_rate} ($r = 0.9941$,
+reproduced in closed form to the cent). Dropping those two takes the design
+matrix from numerically singular (condition number $7.6\times10^{7}$) to a
+condition number of 9.85 with a worst variance-inflation factor of 2.45, so no
+further removal is needed on collinearity grounds. One caution for later
+modules: \texttt{int\_rate} correlates 0.981 with \texttt{sub\_grade}, so encoding
+both triple-counts the platform's own price signal.
+
+% ============================================================================
+\section{Training, validation and test sets}
+
+The split is out-of-time, by origination date, inside the maturity window. The
+validation block is the six months immediately before the test block, so
+hyper-parameters are chosen for the same forward horizon the final score will
+measure.
+
+\begin{center}\small
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Set & Vintages & Loans & Share & Default rate & Scored\\
+\midrule
+Train      & 2012-01 \ldots 2014-12 & 306{,}462 & 52.0\,\% & 13.25\,\% & unlimited\\
+Validation & 2015-01 \ldots 2015-06 & 120{,}790 & 20.5\,\% & 15.12\,\% & unlimited\\
+Test       & 2015-07 \ldots 2015-12 & 161{,}997 & 27.5\,\% & 14.70\,\% & \textbf{once, in week 4}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A random split is rejected because the default rate drifts inside the window and
+shuffling would leak future conditions into training. Within the training block,
+model selection uses four forward-chaining folds with twelve warm-up months and
+a fixed six-month validation window; the fold builder refuses a frame that has
+not been split, because an untagged frame would let the last fold validate on
+the held-out vintages. \textbf{No number in this document comes from the test
+block}, and the temporal ordering $\max(\text{train}) < \min(\text{valid}) <
+\max(\text{valid}) < \min(\text{test})$ is asserted at run time.
+
+% ============================================================================
+\section{Baseline model}
+
+The baseline is a penalised logistic regression ($C = 1$, \texttt{lbfgs},
+\texttt{max\_iter} 1000, seed 42) on the feature set Module~1 has signed off as
+available at origination: \texttt{annual\_inc}, \texttt{home\_ownership},
+\texttt{purpose}, the two FICO bounds and their mean --- four numeric and two
+categorical columns, 23 after encoding. It is interpretable, its failure modes
+are understood, and every later model is measured against it.
+
+Two trivial references establish the floor, and the lender's own assessment
+gives a far harder one. \texttt{grade} and \texttt{int\_rate} are \emph{grey-zone}
+fields: available at the decision, but they encode Lending Club's own scorecard,
+so a model that uses them partly predicts the platform rather than the borrower.
+They are reported as references, not as features of the baseline.
+
+% ============================================================================
+\section{Initial results}
+
+All figures are on the validation block (120{,}790 loans, 15.12\,\% positive).
+The primary metric is \textbf{average precision}, whose chance level is the
+prevalence of the block being scored --- here 0.1512, not 0.5.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model (validation) & Avg.\ precision & ROC-AUC & Brier & ECE\\
+\midrule
+Majority class                       & 0.1512 & 0.5000 & --- & ---\\
+Stratified random                    & 0.1514 & 0.5007 & --- & ---\\
+\textbf{Baseline, approved features} & \textbf{0.2095} \scriptsize[0.2055, 0.2139] & 0.6230 & 0.1257 & 0.0166\\
+Lending Club \texttt{grade}          & 0.2309 & 0.6640 & --- & ---\\
+Lending Club \texttt{int\_rate}      & 0.2517 & 0.6748 & --- & ---\\
+\midrule
+\emph{Sensitivity: + bureau fields}  & \emph{0.2510} \scriptsize[0.2458, 0.2560] & \emph{0.6702} & \emph{0.1227} & \emph{0.0129}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The baseline beats chance and loses to the lender.} It lifts average
+precision from 0.1512 to 0.2095, a 39\,\% relative gain over a random ranking,
+with a bootstrap interval that excludes the floor. But the paired bootstrap
+against \texttt{grade} on the same rows gives a difference of
+\textbf{$-$0.0214} with a 95\,\% interval of $[-0.0253, -0.0176]$ --- it excludes
+zero, so the gap is real and not sampling noise. A model that cannot beat the
+grade the lender already publishes adds nothing, and saying so now is the point
+of having a baseline.
+
+The cause is identifiable rather than mysterious. The approved feature set
+contains four numeric columns of which three --- \texttt{fico\_range\_low},
+\texttt{fico\_range\_high} and \texttt{fico\_mean} --- are the same number: it
+carries roughly two independent signals. The sensitivity run adds the
+origination-time bureau fields whose Lending Club definitions place them at the
+credit pull (\texttt{dti}, \texttt{revol\_util}, \texttt{inq\_last\_6mths},
+\texttt{acc\_open\_past\_24mths}, \texttt{open\_acc}, \texttt{total\_acc},
+\texttt{pub\_rec}, \texttt{delinq\_2yrs}, \texttt{mort\_acc}, \texttt{loan\_amnt}
+and three derived ratios) and reaches \textbf{0.2510}, which beats \texttt{grade}
+and matches \texttt{int\_rate} without using either. \emph{That run is reported as
+a sensitivity, not as the baseline}: those columns still await Module~1's
+point-in-time sign-off, and the value of this exercise is that the cost of the
+restriction is now a measured 0.042 average precision rather than an opinion.
+
+\textbf{Calibration.} The protocol fits the calibrator on validation, so
+measuring it on the same rows would be optimistic; the block is cut by date and
+a Platt (sigmoid) map is fitted on the earlier 80{,}187 loans and scored on the
+later 40{,}603. Expected calibration error falls from 0.0191 to
+\textbf{0.0045}, a factor of four, while average precision is unchanged at
+0.2120 --- as it must be, since a sigmoid map is strictly monotone and cannot
+reorder the borrowers. The Brier score barely moves (0.1269 to 0.1265) because
+it is dominated by the irreducible variance of a 15\,\% event. Sigmoid was
+chosen over isotonic for exactly that monotonicity: isotonic can create ties and
+would perturb the ranking the primary metric measures.
+
+% ============================================================================
+\section{What this sets up for week 3}
+
+\begin{enumerate}
+  \item \textbf{The bar is 0.2309, not 0.1512.} Any AutoML version is compared
+        against the lender's grade and against this baseline, on the same
+        validation rows, with a paired bootstrap on the difference --- two
+        overlapping individual intervals are not the test.
+  \item \textbf{The feature allowlist is the first thing to settle.} The
+        measured cost of leaving the bureau fields out is 0.042 average
+        precision, larger than any plausible gain from model class.
+  \item \textbf{Non-linearity is where the remaining signal is.} No single
+        feature exceeds 0.17 average precision on its own while their
+        combination reaches 0.25, and five features are flat univariately but
+        plausibly useful in interactions --- which is the argument for trees
+        before it is the argument for a neural network.
+\end{enumerate}
+
+\vspace{0.4em}
+{\footnotesize\textbf{Reproduce:} \texttt{pip install -r requirements.txt};
+\texttt{python scripts/download\_data.py} (or drop the CSV in
+\texttt{data/raw/}); \texttt{python scripts/run\_baseline.py -{}-extended}.
+Seed 42 throughout; the cohort is rebuilt from the raw snapshot whose SHA-256 is
+recorded in \texttt{src/config.py}.}
+
+\end{document}
