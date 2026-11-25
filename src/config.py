@@ -151,6 +151,10 @@ META_COLUMNS: list[str] = [
     "url",
     "loan_status",
     "issue_d",
+    # The split label travels with the frame once add_split_column has run. It
+    # is inert under a strict out-of-time fit, but under any cross-validation
+    # on the tagged frame it is direct leakage, so it is excluded by name.
+    "split",
     "period",
     "entity_id",
     "policy_code",

@@ -33,7 +33,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.config import RESULTS, SEED, TARGET  # noqa: E402
+from src.config import META_COLUMNS, RESULTS, SEED, TARGET  # noqa: E402
 from src.data.cohort import load_cohort  # noqa: E402
 from src.evaluation.calibration import calibration_table  # noqa: E402
 from src.evaluation.metrics import bootstrap_ci, compare, evaluate  # noqa: E402
@@ -41,7 +41,11 @@ from src.features.engineering import engineer_features, select_feature_columns  
 from src.features.preprocessing import make_xy  # noqa: E402
 from src.models.baseline import build_baseline, build_trivial_baselines, calibrate  # noqa: E402
 from src.utils.seeds import set_all_seeds  # noqa: E402
-from src.validation.leakage import assert_no_leaky_columns, assert_temporal_order  # noqa: E402
+from src.validation.leakage import (  # noqa: E402
+    assert_no_duplicate_rows_across_splits,
+    assert_no_leaky_columns,
+    assert_temporal_order,
+)
 from src.validation.splits import add_split_column, split_report  # noqa: E402
 
 # Origination-time fields whose Lending Club definitions place them at the
@@ -80,10 +84,24 @@ def _fit_and_score(name, numeric, categorical, frames, results):
     )
     results[name] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in scores.items()}
 
+    # Lift over the block's own chance level. Average precision is not
+    # comparable across blocks of different prevalence: validation scores
+    # higher than train here only because 15.12% > 13.25%, and the lift shows
+    # the model is in fact slightly WEAKER out of time. Do not write that
+    # inversion up as evidence of generalisation.
+    p_train = _positive_proba(model, X_train)
+    train_scores = evaluate(y_train, p_train)
+    scores["lift_valid"] = round(scores["pr_auc"] / scores["pr_auc_chance"], 4)
+    scores["pr_auc_train"] = round(train_scores["pr_auc"], 6)
+    scores["lift_train"] = round(train_scores["pr_auc"] / train_scores["pr_auc_chance"], 4)
+
     print(f"\n[{name}] {len(numeric)} numeric + {len(categorical)} categorical "
           f"-> {scores['n_features_encoded']} encoded columns")
     print(f"  validation average precision {point:.4f}  95% CI [{lo:.4f}, {hi:.4f}]"
           f"   (chance {scores['pr_auc_chance']:.4f})")
+    print(f"  lift over chance: train {scores['lift_train']:.3f}x  ->  "
+          f"validation {scores['lift_valid']:.3f}x"
+          f"   (train AP {scores['pr_auc_train']:.4f} at {train_scores['pr_auc_chance']:.4f} chance)")
     print(f"  ROC-AUC {scores['roc_auc']:.4f}   Brier {scores['brier']:.4f}"
           f"   ECE {scores['ece']:.4f}")
     return model, p_valid, y_valid
@@ -113,9 +131,22 @@ def main() -> int:
     )
     print("\n[guard] temporal order holds: max(train) < min(valid) < max(valid) < min(test)")
 
-    numeric, categorical = select_feature_columns(tagged)
+    # Selected on the TRAINING block only. `select_feature_columns` drops
+    # categoricals above a cardinality threshold, and counting distinct levels
+    # over the tagged frame would take that decision with validation and test
+    # rows visible. It changes nothing at the default threshold here, but the
+    # decision must not be able to see held-out data.
+    numeric, categorical = select_feature_columns(frames["train"])
     assert_no_leaky_columns(tagged[numeric + categorical], context="feature matrix")
-    print(f"[guard] no blacklisted column in the feature matrix")
+    # The duplicate guard runs over the full borrower attribute set, not over
+    # the six modelling features. On six coarse features 32,308 "duplicate"
+    # groups cross a split boundary, which is not leakage - it is two different
+    # borrowers in the same income and FICO band. Only a match across every
+    # attribute is evidence of the same application appearing twice.
+    attributes = [c for c in tagged.columns if c not in META_COLUMNS] + ["split"]
+    assert_no_duplicate_rows_across_splits(tagged[attributes])
+    print("[guard] no blacklisted column in the feature matrix")
+    print(f"[guard] no duplicate row across {len(attributes) - 1} attributes crosses a split")
     print(f"[features] approved set: {sorted(numeric + categorical)}")
     results["approved_features"] = {"numeric": numeric, "categorical": categorical}
 
@@ -138,11 +169,20 @@ def main() -> int:
         ("lc_int_rate", frames["valid"]["int_rate"]),
     ):
         mask = series.notna().to_numpy()
-        # rescale to [0,1] so `evaluate` accepts it as a score, ranking unchanged
         raw = series[mask].to_numpy(dtype=float)
+        # Min-max only to obtain a score in [0,1]; the transform is monotone so
+        # the RANKING metrics are exact. Brier, ECE and the threshold metrics
+        # would be meaningless for a rescaled grade, so they are not stored:
+        # a grade is an ordering, not a probability of default.
         p = (raw - raw.min()) / (raw.max() - raw.min())
         s = evaluate(y_valid[mask], p)
-        results[label] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in s.items()}
+        results[label] = {
+            "pr_auc": round(s["pr_auc"], 6),
+            "roc_auc": round(s["roc_auc"], 6),
+            "pr_auc_chance": round(s["pr_auc_chance"], 6),
+            "n": s["n"],
+            "note": "ranking metrics only - a grade is an ordering, not a calibrated probability",
+        }
         print(f"  {label:<18} AP {s['pr_auc']:.4f}  ROC-AUC {s['roc_auc']:.4f}  n={s['n']:,}")
 
     # ---- the baseline ------------------------------------------------------

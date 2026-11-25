@@ -248,7 +248,14 @@ Lending Club \texttt{int\_rate}      & 0.2517 & 0.6748 & --- & ---\\
 
 \textbf{The baseline beats chance and loses to the lender.} It lifts average
 precision from 0.1512 to 0.2095, a 39\,\% relative gain over a random ranking,
-with a bootstrap interval that excludes the floor. But the paired bootstrap
+with a bootstrap interval that excludes the floor. One trap to disarm before it
+is read the wrong way: validation average precision (0.2095) is \emph{higher}
+than training average precision (0.1894) only because the validation block has a
+higher base rate. Measured as lift over each block's own chance level the model
+scores $1.430\times$ on train and $1.385\times$ on validation --- it is slightly
+\emph{weaker} out of time, which is what one should expect, and the inversion is
+an artefact of comparing a prevalence-sensitive metric across blocks of
+different prevalence. But the paired bootstrap
 against \texttt{grade} on the same rows gives a difference of
 \textbf{$-$0.0214} with a 95\,\% interval of $[-0.0253, -0.0176]$ --- it excludes
 zero, so the gap is real and not sampling noise. A model that cannot beat the

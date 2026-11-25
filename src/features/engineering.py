@@ -52,7 +52,14 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # 3. Credit history length in months at origination (issue_d - earliest_cr_line)
     if "issue_d" in out.columns and "earliest_cr_line" in out.columns:
-        issue = pd.to_datetime(out["issue_d"], errors="coerce")
+        # An explicit format keeps this row-wise. Without one, pandas infers
+        # the format from the whole column, so a row's output would depend on
+        # the other rows in the batch - which the module contract forbids.
+        issue = (
+            out["issue_d"]
+            if pd.api.types.is_datetime64_any_dtype(out["issue_d"])
+            else pd.to_datetime(out["issue_d"], format="%b-%Y", errors="coerce")
+        )
         earliest = pd.to_datetime(out["earliest_cr_line"], format="%b-%Y", errors="coerce")
         out["credit_history_months"] = (
             (issue.dt.year - earliest.dt.year) * 12 + (issue.dt.month - earliest.dt.month)

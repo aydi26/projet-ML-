@@ -109,7 +109,13 @@ def calibration_table(y_true, y_prob, *, n_bins: int = 10) -> pd.DataFrame:
 # Fit on VALIDATION, never on test: the calibrator is a model-selection
 # decision, and fitting it on test contaminates every number reported after.
 # ---------------------------------------------------------------------------
-def fit_calibrator(y_prob_valid, y_valid, *, method: str = "isotonic"):
+def fit_calibrator(y_prob_valid, y_valid, *, method: str = "sigmoid"):
+    # The default is sigmoid, matching `models.baseline.calibrate` and
+    # docs/05. It used to be isotonic, which is a trap in two ways: it can
+    # create ties and so perturbs the ranking the primary metric measures, and
+    # its in-sample equal-width-bin ECE is exactly 0.000 by construction - a
+    # number that reads as "perfectly calibrated" and means nothing. Pass
+    # method="isotonic" deliberately, and only score it on held-out rows.
     """Fit a calibration map on validation. Returns a callable p -> p_calibrated.
 
     Parameters
