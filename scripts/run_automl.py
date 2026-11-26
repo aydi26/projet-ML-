@@ -73,6 +73,12 @@ def main() -> int:
         X_va, y_va = make_xy(data["valid"], *columns)
         print(f"\n=== feature set: {feature_set} ({len(columns[0])} numeric, {len(columns[1])} categorical)")
 
+        # v0.4 carves its early-stopping holdout by origination date, and
+        # `make_xy` returns feature columns only, so it is the one version that
+        # needs the dates passed alongside. Kept conditional rather than added
+        # to every signature, so v0.1-v0.3 are untouched.
+        extra = {"train_time": data["train"]["issue_d"]} if args.version == "v0_4" else {}
+
         per_seed = {}
         for seed in args.seeds:
             set_all_seeds(seed)
@@ -80,6 +86,7 @@ def main() -> int:
                 X_tr, y_tr, X_va, y_va, cv=data["folds"], n_trials=args.trials,
                 seed=seed, columns=columns, feature_set=feature_set,
                 references=references, date=args.date, overwrite=args.overwrite,
+                **extra,
             )
             print(f"\n--- seed {seed}")
             print(leaderboard(per_seed[seed]).round(4).to_string(index=False))
