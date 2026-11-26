@@ -319,16 +319,37 @@ Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 > ensemble, v0.4 must be something genuinely outside the course syllabus.
 
 ### Limitation of v0.3 that motivated this version
-*TODO*
+
+**L3.1** — the members make the same errors (out-of-fold error correlation
+0.995–0.9996), so the ensemble had nothing to cancel and landed below the
+single LightGBM it combined. L3.1's own recommendation names the remedy: "a
+member that errs elsewhere is the only way an ensemble can help". A fourth tree
+would not be that member.
+
+**FT-Transformer** (Gorishniy et al., NeurIPS 2021) is the different mechanism:
+attention over feature tokens rather than axis-aligned splits. Whether it
+actually errs elsewhere is not assumed — it is measured with the same
+`diversity_report` that produced L3.1, and reported in §Limitations below
+whichever way it comes out.
 
 ### Measured performance
 | Metric | Baseline | v0.3 | v0.4 | Δ vs baseline [95 % CI] |
 |---|---|---|---|---|
 
 ### Limitations identified
-| # | Limitation | Evidence | Severity |
-|---|---|---|---|
-| L4.1 | *TODO* | | |
+
+The first three are properties of the budget, fixed before any result was seen,
+and all three point the same way: **they can only depress v0.4's measured
+performance, never inflate it.** That direction is what lets the comparison
+survive them.
+
+| # | Limitation | Evidence | Severity | Where it is handled |
+|---|---|---|---|---|
+| L4.1 | **A v0.4 trial is not a v0.1 trial.** The trial *count* is identical, 30, but the cost of each one was cut three ways to fit the hardware: a 40,000-row subsample of the training window, at most 4 epochs against 15 for the refit, and one forward-chained window instead of four | One full fit is about 240 s per epoch on 306,462 rows with 4 CPU threads, against 1.8 s for a whole LightGBM fit. 30 × 4 folds × 10 epochs is several days | High (protocol) | Declared in `src/automl/v0_4.py` and `docs/11` §3.4. `tests/test_v0_4.py::test_the_search_is_cheaper_than_the_refit` fails if the budget is ever inverted |
+| L4.2 | **The search is shared across seeds.** It runs once per feature set under seed 42; seeds 43 and 44 reuse its configuration and vary only initialisation, batch order and the refit. v0.1–v0.3 re-search per seed | `src/automl/v0_4.py::run`, the `seed == SEEDS[0]` branch | Medium | v0.4's seed-to-seed spread is therefore an **underestimate** of what a full re-search would give, and must not be read as evidence that this model is more stable than the others |
+| L4.3 | **Capacity is capped below the paper's default.** `d_token` 64 against 192, 1–2 blocks against 3, 4 heads against 8, 15 epochs against train-to-convergence under patience 16 | `docs/11` §3.4 compares every searched range with Table 12 of the paper | Medium | A negative result for v0.4 cannot be reported as "FT-Transformer does not work here" — only as "this budget of FT-Transformer does not" |
+| L4.4 | **Fold scores cover one window, not four.** `cv_mean` is the best trial's score on the most recent forward-chained window, recorded with `n_folds = 1` rather than padded to look comparable | `src/automl/v0_4.py`, the `results` dict | Low (reporting) | Consistent with L3.3: fold scores were already not comparable across versions, and the report quotes validation for every version |
+| L4.5 | **The architecture was drafted from recollection and departed from its own citation** in three places | `AI_AUDIT.md` A-4: GELU for ReGLU, uniform pre-norm for the paper's first-layer removal, and weight decay on parameters Table 12 exempts. Measured effect 0.2501 → 0.2486, i.e. noise | Major (caught) | Corrected; three regression tests in `tests/test_deep.py` pin the fidelity |
 
 ---
 
