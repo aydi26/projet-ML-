@@ -113,11 +113,13 @@ class DeepPreprocessor:
         if self.categorical:
             codes = np.zeros((len(X), len(self.categorical)), dtype=np.int64)
             for j, column in enumerate(self.categorical):
-                vocabulary = self.vocabularies_[column]
-                values = pd.Series(X[column]).astype("object").map(
-                    lambda v: vocabulary.get(str(v), UNKNOWN_INDEX) if pd.notna(v) else UNKNOWN_INDEX
-                )
-                codes[:, j] = values.to_numpy(dtype=np.int64)
+                # A vectorised dictionary lookup: `Series.map` on a dict is a
+                # hash join, where a per-row lambda would be a Python call per
+                # row. This runs once per trial of the v0.4 search, so it is
+                # worth the two extra lines. Missing and unseen levels both
+                # become NaN here and are filled with the reserved index.
+                values = pd.Series(X[column]).astype("string").map(self.vocabularies_[column])
+                codes[:, j] = values.fillna(UNKNOWN_INDEX).to_numpy(dtype=np.int64)
         else:
             codes = np.zeros((len(X), 0), dtype=np.int64)
         return num.astype(np.float32), codes
