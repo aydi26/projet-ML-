@@ -131,9 +131,66 @@ pd.read_csv(
 *TODO(C): flaws 4, 7 or 8 — a random split on ordered data, feature selection
 on the full dataset, or a test applied without checking its assumptions.*
 
-### A-3 — **R** · Metric choice or comparison fairness
-*TODO(R): flaws 3 or 9 — accuracy on an imbalanced target, or a tuned new model
-compared against a default-parameter baseline.*
+### A-3 — **R** · Fold scores over different windows made the ensemble look better
+
+- **Author:** R (drafted with AI assistance from the session history; accepted by R on 2026-11-26) · **Date:** 2026-11-26 · **Module:** 3
+- **Severity:** major (reverses a model comparison if read from the leaderboard)
+- **Location:** `src/models/ensemble.py::forward_scores`, read through `src/automl/pipeline.py::leaderboard`
+- **Related prompt:** P-3
+
+**What the AI produced**
+```python
+# src/models/ensemble.py: window k is scored by a combiner fitted on windows < k,
+# so stacking has no score for the first window
+for k in np.unique(window):
+    before, here = window < k, window == k
+    combiner = build_combiner(combination)
+    if combiner.needs_fit:
+        if not before.any():
+            continue                     # stacking: 3 fold scores, not 4
+        combiner.fit(P[before], y[before])
+```
+The leaderboard then printed `cv_pr_auc`, the mean of those scores, beside the
+4-fold mean of every single model, with nothing to show they covered different
+windows.
+
+**Why it is wrong — root cause**
+> Skipping the first window is right: stacking cannot be scored there without
+> fitting on it. The flaw is in the comparison. A mean over windows 2–4 was put
+> next to means over windows 1–4, and window 1 (2013-H1, the shortest history)
+> is the hardest. The pattern "compare CV means" is valid only when every model
+> is scored on the same folds, an assumption the AI kept from the single-model
+> case.
+
+**How we detected it**
+> Manual check of the v0.3 run: stacking ranked above LightGBM on the folds but
+> below it on validation, which a fair comparison should not produce. Recomputing
+> LightGBM on the same three windows explained the gap.
+
+**Measured impact** (extended set, seed 42)
+
+| | Stacking | LightGBM v0.2 | Reading |
+|---|---|---|---|
+| CV mean as printed | 0.2278 (3 windows) | 0.2236 (4 windows) | stacking "+0.0042" |
+| CV mean, same 3 windows | 0.2278 | 0.2264 | stacking +0.0014 |
+| Validation AP | 0.2613 | 0.2627 | stacking **−0.0014 [−0.0022, −0.0007]**, loses in 3/3 seeds |
+
+> Read from the leaderboard, the fold scores would have declared the ensemble
+> the better model; validation shows the opposite.
+
+**Fix applied**
+```python
+# src/automl/pipeline.py::leaderboard: the fold count is printed next to every CV mean
+            f"cv_{metric}": r["cv_mean"],
+            "cv_std": r["cv_std"],
+            "n_folds": r["n_folds"],
+```
+> and a protocol rule: fold means are compared on matched windows only, and the
+> decision between versions reads validation (`docs/07_EVALUATION_PROTOCOL.md`
+> change log, `docs/10_LIMITATIONS_LOG.md` L3.3).
+
+**Regression guard**
+> `tests/test_automl_pipeline.py::test_leaderboard_shows_how_many_folds_each_cv_mean_covers`
 
 ### A-4 — **A** · Early-stopping leakage or a hallucinated API
 *TODO(A): flaws 6, 10 or 11 — the stopping epoch chosen on test, a function or
@@ -195,7 +252,7 @@ Fill this in as entries are added; it is what a grader reads first.
 | A-1 | Mixed ID types break Parquet cohort caching | O | major | cohort build fails -> mixed ID string round-trips; full cohort rebuild succeeds | `test_build_cohort_caches_mixed_id_chunks_as_strings` |
 | A-5 | Unverified features passed the Lending Club selector | O | major | 105 selected, 77 unverified -> 6 default, 0 unverified | `test_lending_club_features_require_timing_review` |
 | A-2 | | C | | | |
-| A-3 | | R | | | |
+| A-3 | Fold scores over different windows made the ensemble look better | R | major | stacking +0.0042 on folds as printed (3 vs 4 windows) -> +0.0014 on matched windows; validation -0.0014 [-0.0022, -0.0007] | `test_leaderboard_shows_how_many_folds_each_cv_mean_covers` |
 | A-4 | | A | | | |
 
 ---

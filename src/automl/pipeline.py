@@ -261,7 +261,8 @@ def leaderboard(results: dict, *, metric: str = "pr_auc") -> pd.DataFrame:
     """Rank model results on the primary metric, with uncertainty.
 
     A leaderboard of bare point estimates invites declaring a winner on the
-    third decimal. The interval is carried through, and the rank column is only
+    third decimal. The interval is carried through, `n_folds` shows when two CV
+    means are over different windows, and the rank column is only
     an ordering: whether two neighbours really differ is answered by the paired
     `compare`, not by this table.
     """
@@ -276,6 +277,10 @@ def leaderboard(results: dict, *, metric: str = "pr_auc") -> pd.DataFrame:
             "chance": r["valid"].get(f"{metric}_chance", np.nan),
             f"cv_{metric}": r["cv_mean"],
             "cv_std": r["cv_std"],
+            # Shown because fold means over different windows are not comparable:
+            # v0.3 stacking skips the first window and looked better on folds
+            # than LightGBM while losing on validation (AI_AUDIT A-3, doc 10 L3.3).
+            "n_folds": r["n_folds"],
             f"train_{metric}": r["train_metric"],
             "n_trials": r["n_trials"],
             "seconds": r["seconds"],

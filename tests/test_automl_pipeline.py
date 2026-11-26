@@ -121,3 +121,21 @@ def test_lower_is_better_metric_is_minimised(data):
                                  seed=0, build=build, space=SPACE)
     values = [t["value"] for t in out["trials"]]
     assert out["cv_mean"] == min(values)
+
+
+def test_leaderboard_shows_how_many_folds_each_cv_mean_covers():
+    """AI_AUDIT A-3: a CV mean over 3 windows was read against one over 4.
+
+    The v0.3 stacking skips the first (hardest) window, so its CV mean looked
+    better than LightGBM's while validation showed the opposite. The fold count
+    must be visible next to every CV mean.
+    """
+    base = {"valid": {"pr_auc": 0.26, "pr_auc_chance": 0.15}, "cv_std": 0.01,
+            "train_metric": 0.27, "n_trials": 0, "seconds": 1.0}
+    results = {
+        "stacking": {**base, "valid_ci": [0.2613, 0.255, 0.267], "cv_mean": 0.2278, "n_folds": 3},
+        "lightgbm": {**base, "valid_ci": [0.2627, 0.257, 0.268], "cv_mean": 0.2236, "n_folds": 4},
+    }
+    board = leaderboard(results).set_index("model")
+    assert board.loc["stacking", "n_folds"] == 3
+    assert board.loc["lightgbm", "n_folds"] == 4

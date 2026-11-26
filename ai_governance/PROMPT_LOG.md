@@ -38,7 +38,7 @@ The brief names the high-stakes decisions to document. Cover all three:
 |---|---|---|
 | Feature engineering & data leakage prevention | ☒ P-1 (+ P-5) | **O** (module 1) |
 | Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☐ P-2 | **C** (module 2) |
-| Model selection, hyperparameter tuning, and metric choice | ☐ P-3 | **R** (module 3) |
+| Model selection, hyperparameter tuning, and metric choice | ☒ P-3 | **R** (module 3) |
 | Out-of-course algorithm & comparison protocol | ☐ P-4 | **A** (module 4) |
 
 ---
@@ -125,12 +125,76 @@ strongest evidence available for this criterion.
 
 ### P-3 — **R** · Model selection, tuning & metric choice
 
-*TODO(R): write this entry using the template above.*
+- **Author:** R (drafted with AI assistance from the session history; accepted by R on 2026-11-26) · **Date:** 2026-11-26 · **Tool:** Claude Code, Claude Opus 5.5 (`claude-opus-5-5`)
+- **Module:** 3
+- **Decision at stake:** model/metric choice: which families, how to tune them fairly, and which metric decides
+- **Raw transcript:** `prompts/P-3_model-selection-metric.md` (excerpts; R's messages verbatim)
 
-Constrain with the class balance, the cost asymmetry from
-`docs/00_PROJECT_CHARTER.md` §2.2, and the requirement that the search budget be
-identical across model families. Ask explicitly what metric is appropriate given
-the imbalance, and reject the answer if it proposes accuracy.
+**Bare prompt (first attempt)**
+> « On commence le module 3 (la partie de R) … donne-moi les meilleurs axes pour faire ma partie. »
+> No metric, no budget, no feature set, no seed policy.
+
+**What was wrong with the output**
+> The first plan was sound in outline, but the code that followed carried four
+> defects that a bare prompt does not prevent, each found in review or by a measurement:
+> 1. the default model builder of the search called `build_model` without the feature
+>    columns, so it could not build a model; fixed by making `build` a required argument
+>    and building from `columns` in `run_automl`;
+> 2. L1 penalties were in the logistic-regression and SVM search spaces: measured 30–49 s
+>    per fit against about 2 s for L2, for the same validation AP (0.2088 vs 0.2086), so
+>    30 trials × 4 folds would have spent most of the budget on a useless knob;
+> 3. the run seed did not reach the models (`random_state` was fixed to the project seed),
+>    so "three seeds" would only have reordered the TPE trials;
+> 4. the v0.2 timing screen printed validation AP before any tuning, a look at the
+>    validation block that the protocol forbids.
+
+**Constrained prompt (what we actually used)**
+> The constraints were fixed step by step, each brick validated by R before the next:
+> - Schema: Module 1's cohort, 36-month individual loans, maturity window 2012-01 to 2015-12;
+>   train 2012–2014 (306,462 rows, 13.25 % defaults), validation 2015-H1 (120,790 rows,
+>   15.12 %); headline on the **6 approved fields**, the 21-field set as a sensitivity only
+> - Leakage boundary: the 2015-H2 test block is dropped at load and never scored before
+>   week 4; every imputer, scaler and encoder is refitted inside each fold; `grade` and
+>   `int_rate` are references, never features; splitter objects are refused, only the
+>   four rolling-origin folds are accepted
+> - Metric: **average precision**, with its chance level (the block's prevalence) printed
+>   next to it; accuracy rejected because a model that always predicts "repaid" already
+>   scores 0.849
+> - Fair comparison: **the same 30 Optuna TPE trials × 4 folds for every family**, objective
+>   = mean fold AP, validation scores the refitted winner once; the tuned v0.1 logistic
+>   regression is the tuned baseline
+> - Uncertainty and decision rule: paired bootstrap (1,000 resamples) on validation and
+>   three seeds; a model is better only if the 95 % interval of the AP difference is above
+>   zero in at least 2 of 3 seeds
+> - Fallback: a family whose fit is too slow for the budget is removed, with the measured
+>   time recorded, rather than given fewer trials
+> - Output contract: one config, one result file and the validation probabilities per run,
+>   so that every number can be re-derived (`scripts/analyse_version.py`)
+
+**Output: kept / rejected**
+> Kept: the search harness (`src/automl/pipeline.py`), the families (logreg, tree, linear SVM;
+> random forest, LightGBM), the ensemble (average, temporal stacking), the decision rule.
+> Rejected or changed: L1 penalties, the fixed seed, kernel SVM (quadratic in 306k rows),
+> class weighting, XGBoost and HistGradientBoosting (same mechanism as LightGBM, slower).
+
+**Human verification performed**
+> - The harness reproduced the week-2 baseline on the real cohort: validation AP 0.2096
+>   [0.2050, 0.2136] against the published 0.2095.
+> - The faster bootstrap equals sklearn's AP to 1e-12, ties included, and reproduces every
+>   week-2 interval exactly.
+> - **Accuracy check on the real runs:** at the 0.5 threshold, every tuned model scores at
+>   or below the always-"repaid" classifier (accuracy 0.84875): v0.1 logreg 0.84837, v0.2
+>   LightGBM 0.84873, while their AP is 0.2512 and 0.2627 against a chance level of 0.1512.
+>   Accuracy would have ranked the useless classifier first.
+> - Equal budget checked in every result file: 30 trials and 4 folds for every v0.1 and v0.2
+>   family; v0.3 runs no search and records `n_trials = 0`.
+> - R launched the v0.2 and v0.3 runs himself and checked that every config records a clean
+>   git state (`dirty: false`).
+
+**Landed in the repo at**
+> `src/automl/pipeline.py`, `src/models/classical.py`, `src/models/ensemble.py`,
+> `src/automl/v0_1.py`–`v0_3.py`, `docs/07_EVALUATION_PROTOCOL.md` §1–2,
+> `docs/10_LIMITATIONS_LOG.md` v0.1–v0.3
 
 ---
 
