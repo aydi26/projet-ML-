@@ -55,8 +55,8 @@ now, so that it cannot be rationalised away later: *accuracy is not an admissibl
 since predicting "never defaults" for everyone already scores 85.97 % on the cohort.
 
 **Formalisation.** Let $x_i$ be the feature vector of application $i$, built only from fields
-recorded at or before its origination date $t_i$, and let $y_i = 1$ if the loan is charged off
-within its 36-month term. We estimate
+recorded at or before its origination date $t_i$, and let $y_i = 1$ if the loan's recorded status at the December 2018 snapshot is
+`Charged Off` or `Default`, and $y_i = 0$ if it is `Fully Paid`. We estimate
 
 $$f(x) \approx \mathbb{P}(Y = 1 \mid X = x), \qquad \text{fitted on } \{t_i \le T_{\text{train}}\},
 \quad \text{evaluated on } \{t_i > T_{\text{valid}}\}.$$
@@ -106,8 +106,9 @@ resolved-status filter keeps essentially all of the 2012-2015 issuance but only 
 
 ## 4. Initial exploratory analysis
 
-1. **The default rate drifts inside our window**: 13.8 % for the January 2012 vintage, down to
-   11.8 % at the end of 2013, back up to 15.6 % by December 2015. A random split would leak future
+1. **The default rate drifts inside our window**: in the training block it peaks at 15.6 %
+   (June 2012), falls to 11.8 % (December 2013) and is back to 13.8 % by December 2014; the
+   validation block averages 15.1 %. A random split would leak future
    conditions into training; this alone justifies an out-of-time protocol.
 2. **Volume grows fifteenfold** over the window (about 2,000 loans a month in early 2012 against 30,000
    in late 2015), so the split is defined by date rather than by a share of rows:
@@ -118,8 +119,8 @@ resolved-status filter keeps essentially all of the 2012-2015 issuance but only 
    | Validation | 2015-01 to 2015-06 | 120,790 | 15.12 % |
    | Test | 2015-07 to 2015-12 | 161,997 | 14.70 % |
 
-3. **The lender's own grade is a strong benchmark.** Default rates rise monotonically from 5.5 %
-   (grade A) to 40.2 % (grade G), and the grade ordering alone reaches 0.231 average precision (ROC-AUC 0.664)
+3. **The lender's own grade is a strong benchmark.** On the training block, default rates rise monotonically
+   from 5.5 % (grade A) to 33.5 % (grade G), and the grade ordering alone reaches 0.231 average precision (ROC-AUC 0.664)
    on the validation block.
 4. **No single borrower feature comes close to the lender's own scorecard.** Sign-aligned
    univariate ROC-AUC on the training block: interest rate 0.647 (the platform's own price), FICO
@@ -127,10 +128,11 @@ resolved-status filter keeps essentially all of the 2012-2015 issuance but only 
    The problem is genuinely multivariate.
 5. **Missingness is structural, and three defects were found by checking.** In the raw file, 44 of
    the 151 columns are more than half empty — mostly joint-applicant or hardship fields that
-   exist only for a small subpopulation. Inside the cohort the structurally absent fields stay at
-   100 % while the remaining candidates top out at 11.7 %, and that absence is informative, so it
-   will be imputed inside the pipeline with an explicit missingness indicator rather than silently
-   filled. We also found 33 aggregate
+   exist only for a small subpopulation. Inside the cohort, 17 fields are 100 % empty, 14 are
+   collected only from December 2015, and six more are over half empty, such as
+   `mths_since_last_record` (83.5 %, missing exactly when there is no public record). The remaining
+   fields top out at 11.7 %. Any imputation is fitted inside the pipeline, with a missingness
+   indicator. We also found 33 aggregate
    rows that are not loans, a `member_id` column that is 100 % empty, and a `policy_code` column
    that is constant.
 
@@ -154,13 +156,15 @@ excludes zero, which is not the same test as two individual intervals failing to
 | Lending Club interest rate | **0.252** | **0.675** |
 
 These are not literature values: we computed them this week on our own cohort and split. A model
-that cannot beat 0.252 average precision adds nothing to what the lender already knew. The test
-block is deliberately absent from this table: it is scored once, in week 4. Both are *grey-zone* features
+that cannot beat the interest rate on the same rows adds no ranking value to what the lender already
+knew. The test block is absent from this table: no model has been scored on it, and it is kept for
+week 4. For transparency, an earlier draft scored the two lender references on it (ROC-AUC 0.670 and
+0.681); they have no fitted parameter. The grade and the rate are *grey-zone* features
 — available at decision time, but encoding the platform's own scorecard — so we will report two
 variants, with and without them, rather than quietly keeping the flattering one.
 
-**The project succeeds if** (i) the final model beats the 0.252 average-precision reference, with
-the bootstrap interval on the difference excluding zero and an improvement in at least two of the
+**The project succeeds if** (i) the final model beats the lender's interest rate in average precision on
+the same test rows (0.252 is its validation value), with the bootstrap interval on the difference excluding zero and an improvement in at least two of the
 three seeds, (ii) no transformation is ever fitted outside the pipeline and the temporal
 split is enforced by an automated test, and (iii) a clean clone of the repository reproduces every
 reported figure. Loss-given-default modelling, rate optimisation, 60-month loans, reject inference

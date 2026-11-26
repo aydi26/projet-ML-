@@ -210,6 +210,7 @@ irreproducible.
 | 2026-11-25 | Added a maturity window to the cohort (`issue_d` 2012-01…2015-12) and moved the boundaries from 2016/2017/2018 to 2014-12-31 / 2015-06-30. | The snapshot ends 2018-12, so a 36-month loan issued after 2015-12 cannot mature. Keeping only resolved loans outside the window left the test block holding 12.1 % of 2018 issuance (36,830 rows, 3.7 % of the cohort) and changed the meaning of the label between train and test. Measured survival rates and the resulting blocks are in sections 1 and 2.2. |
 | 2026-11-25 | Rolling-origin folds now require split labels, use a fixed six-month validation window, and index `train_frame(df)`. | Without a `split` column the previous implementation let fold 4 validate on the held-out vintages; equal-split validation blocks also made fold 1 train on under a thousand loans. |
 | 2026-11-25 | Guard table: vector 4 downgraded to "cannot be checked", vector 8 to "implemented, not yet executed". | `member_id` is 100 % empty so no borrower key exists, and the duplicate guard was vacuous while `id` was part of the comparison. |
+| 2026-11-25 | Disclosure, no protocol change: the first Week-1 draft scored the lender's grade and interest rate on the test block (ROC-AUC 0.670 / 0.681), and some missingness and grade default rates were computed over the whole cohort. | Reports now use validation for the references and the training block for label statistics (`scripts/report_stats.py`). |
 
-No model had been fitted when these changes were made, so no reported result
-depends on the superseded protocol.
+No model had been fitted when the protocol changes above were made, so no
+reported result depends on the superseded protocol.

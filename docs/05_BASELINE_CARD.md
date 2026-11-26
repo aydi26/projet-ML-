@@ -9,7 +9,9 @@
 > Every figure on this card comes from one committed run:
 > `python scripts/run_baseline.py --extended`, seed 42, output
 > `experiments/results/week2_baseline.json`. All of it is train → validation.
-> **The test block was not read.** It is scored once, in week 4.
+> **No model was scored on the test block.** That happens once, in week 4. Its size
+> and default rate are reported, and an earlier draft of the Week-1 specification
+> scored the lender's grade and interest rate on it (ROC-AUC 0.670 / 0.681).
 
 Every later model is judged against the numbers on this card. If the baseline is
 weak because it was built carelessly, every improvement you report afterwards is
@@ -260,11 +262,12 @@ loan-to-income, plus `verification_status` (21 inputs → 45 encoded columns):
 | Lending Club interest rate | 0.2517 | — | 0.6748 | — | — |
 
 **These fields are not signed off by Module 1 and this is not the headline
-baseline.** But the measurement is unambiguous: the extended set beats the
-lender's grade and matches the interest rate (0.2517 sits inside its CI)
-**without using either as an input**. The measured cost of the current allowlist
-is **0.042 average precision** — roughly four times the entire gap between the
-baseline and chance-plus-nothing, and more than enough to turn a significant
+baseline.** On the same rows, the paired bootstrap gives
+**+0.0201 [+0.0159, +0.0238]** against the grade (detectable improvement) and
+**−0.0007 [−0.0056, +0.0037]** against the interest rate (no detectable
+difference), **without using either as an input**. The measured cost of the current allowlist
+is **0.042 average precision**, against a baseline gain of 0.058 over chance, and
+more than enough to turn a significant
 loss against the grade into a win. That number is the business case for
 Module 1 reviewing the allowlist, and it belongs in the report as a finding
 about feature availability, not as a result we claim.
@@ -315,7 +318,8 @@ Seed **42** throughout (`src/config.SEED`), set via `set_all_seeds` before any
 fitting. Output: `experiments/results/week2_baseline.json`. The script asserts
 temporal order across the three blocks, that no blacklisted column reaches the
 feature matrix, and that no duplicate row across the full borrower attribute set
-crosses a split boundary. It never reads the test block.
+crosses a split boundary. It loads the test block for those guards and the split
+report, but never scores a model on it.
 
 **What is genuinely still open.** These are not placeholders for missing work on
 this card; they are decisions and runs that have not happened yet.
