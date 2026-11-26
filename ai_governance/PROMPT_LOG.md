@@ -200,12 +200,85 @@ strongest evidence available for this criterion.
 
 ### P-4 — **A** · Out-of-course algorithm & comparison protocol
 
-*TODO(A): write this entry using the template above.*
+- **Author:** A (drafted with AI assistance; reviewed and accepted by A on 2026-11-27) · **Date:** 2026-11-27 · **Tool:** Claude Opus 5 via Claude Code
+- **Module:** 4
+- **Decision at stake:** model choice, the leakage boundary of early stopping, and the equal-budget comparison protocol
+- **Raw transcript:** `prompts/P-4_out-of-course-algorithm.md`
 
-Constrain with the architecture, the reference paper, the equal-budget
-comparison protocol, and an explicit instruction on which split early stopping
-may read from. Assistants default to passing the test set as the evaluation set
-— if yours does, that is your `AI_AUDIT.md` entry A-4 written for you.
+**Bare prompt (first attempt)**
+
+> "Implement FT-Transformer for this dataset and compare it to the other
+> models."
+
+**What was wrong with the output**
+
+Three things, and only the first is the one the module brief warned about.
+
+1. The obvious failure mode is `eval_set=(X_test, y_test)` for early stopping.
+   Under-specified, that is what a deep-learning template produces, and it
+   raises no error.
+2. Less obvious and more likely here: early stopping on **validation**. That is
+   what this project's own `src/models/deep.py` docstring asked for, and it is
+   safe against the catastrophic version — but v0.1 to v0.3 never fit anything
+   on validation, so v0.4 would have been the only version whose stopping epoch
+   was chosen on the rows it is scored on. A bare prompt produces a model that
+   looks better than its competitors for a reason unrelated to the model.
+3. Nothing in the bare prompt constrains the search budget, and a
+   30-trial x 4-fold search of a model that costs 240 s per epoch is several
+   days. Left to itself an assistant either runs a 5-trial search and reports
+   the number as comparable, or silently shrinks the folds.
+
+**Constrained prompt (what we actually used)**
+
+> Implement FT-Transformer as described in Gorishniy et al., arXiv 2106.11959,
+> NeurIPS 2021, and wire it into `src/automl/` as v0.4.
+> - Schema: training block 306,462 rows x (18 numeric + 3 categorical) for the
+>   extended feature set, target `target`, prevalence 0.1325 on train.
+> - Leakage boundary: the model may read the training block only. Early
+>   stopping must NOT read validation or test. Carve the stopping holdout by
+>   `issue_d` from the end of the training block, so the stopping decision is
+>   made on later loans than the fitting rows. The function must have no
+>   parameter capable of receiving a held-out split.
+> - Fitted state: normalisation statistics and the category vocabulary come
+>   from the fitting rows only; unseen levels go to a reserved index.
+> - Budget: keep 30 trials, the count every other version gets. Cut the cost of
+>   a trial instead and declare exactly how, in a direction that can only
+>   disadvantage v0.4.
+> - Assumptions to verify: that the architecture matches the paper. Quote the
+>   paper for the pre-norm variant and the feed-forward activation rather than
+>   reproducing them from memory.
+> - Fallback: if the architecture cannot be trained within budget, report the
+>   negative result rather than reducing the other versions.
+> - Output contract: the same `run()` shape as v0.1 to v0.3, so
+>   `record_version` and `summarise_seeds` consume it unchanged.
+
+**Output: kept / rejected**
+
+Kept, after the verification below changed two things in it.
+
+**Human verification performed**
+
+- The paper was fetched and its text extracted; the two architecture claims
+  were quoted from the PDF, not from the assistant's description. Two
+  departures were found and corrected — see `AI_AUDIT.md` A-4.
+- The leakage boundary was converted from an instruction into a property:
+  `train()` has no `X_valid` parameter, and
+  `tests/test_deep.py::test_train_has_no_way_to_receive_validation_or_test`
+  asserts the signature. An instruction can be forgotten by the next person;
+  an absent parameter cannot.
+- The budget claim was converted into a test:
+  `tests/test_v0_4.py::test_the_search_is_cheaper_than_the_refit` fails if
+  anyone raises the trial budget above the refit budget, which would make the
+  docstring's argument false.
+- The model was checked against the real cohort before being trusted: 0.2501
+  validation average precision on a fifth of the training block, which is in
+  the plausible range for this problem rather than the suspiciously high range
+  that signals leakage.
+
+**Landed in the repo at**
+
+`src/models/deep.py`, `src/automl/v0_4.py`, `tests/test_deep.py`,
+`tests/test_v0_4.py`, `docs/11_ALGORITHM_CARD_DL.md`
 
 ---
 

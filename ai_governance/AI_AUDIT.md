@@ -192,9 +192,110 @@ windows.
 **Regression guard**
 > `tests/test_automl_pipeline.py::test_leaderboard_shows_how_many_folds_each_cv_mean_covers`
 
-### A-4 — **A** · Early-stopping leakage or a hallucinated API
-*TODO(A): flaws 6, 10 or 11 — the stopping epoch chosen on test, a function or
-argument that does not exist, or a fabricated reference.*
+### A-4 — **A** · The AI-drafted architecture did not match the paper it cited
+
+- **Author:** A (drafted with AI assistance; reviewed and accepted by A on 2026-11-27) · **Date:** 2026-11-27 · **Module:** 4
+- **Severity:** major (the implementation and the card both misdescribed the cited reference)
+- **Location:** `src/models/deep.py` (TransformerBlock, FTTransformer, the optimiser), `docs/11_ALGORITHM_CARD_DL.md` section 3.2
+- **Related prompt:** P-4
+
+**What the AI produced**
+
+A clean FT-Transformer, and a card section describing it, both drafted from the
+assistant's recollection of Gorishniy et al. rather than from the paper. The
+feed-forward block was
+
+```python
+self.ffn = nn.Sequential(
+    nn.Linear(d_token, d_ffn),
+    nn.GELU(),
+    nn.Dropout(ffn_dropout),
+    nn.Linear(d_ffn, d_token),
+)
+```
+
+every block normalised its attention input, and the optimiser decayed every
+parameter:
+
+```python
+optimiser = torch.optim.AdamW(network.parameters(), lr=..., weight_decay=...)
+```
+
+**Why it is wrong — root cause**
+
+Not a hallucination: a *plausible average*. GELU is the activation most
+transformer implementations use, uniform pre-norm is the textbook pre-norm, and
+decaying all parameters is the default call. Each is what the surrounding
+literature does, which is exactly why it survives review by someone who also
+knows the literature and not this paper. The brief grades fabricated references
+as a major failure, and a correctly cited paper whose contents are quietly
+wrong is the same failure wearing a citation.
+
+The paper says otherwise in three places, quoted from arXiv:2106.11959v5:
+
+- "In the PreNorm setting, we also found it to be **necessary to remove the
+  first normalization from the first Transformer layer** to achieve good
+  performance."
+- "Throughout the whole paper we used the **ReGLU** activation, since it is
+  reported to be superior to the usually used GELU activation ... However, we
+  did not observe strong difference between ReGLU and ReLU in preliminary
+  experiments."
+- Table 12: weight decay "0.0 for Feature Tokenizer, LayerNorm and biases".
+
+**How we detected it**
+
+By refusing to write section 2 of the algorithm card from memory. The PDF was
+downloaded and its text extracted, and each architectural claim in the drafted
+section 3.2 was checked against a quotation. Nothing else would have caught it:
+the code ran, the tests passed, and the model learned.
+
+**Measured impact**
+
+Same smoke both sides — 60,000 training rows, 8 epochs, `d_token` 64, 2 blocks,
+seed 42:
+
+| | Validation average precision |
+|---|---:|
+| As drafted (GELU, uniform pre-norm, uniform decay) | 0.2501 |
+| As the paper specifies | **0.2486** |
+
+**The corrected version scores slightly lower**, and the two runs stopped at
+different epochs (3 and 2), so they are not perfectly matched. The honest
+reading is that the difference is noise at this sample size.
+
+That is the finding worth recording. The impact of this class of error is not
+that the number moves; it is that the report would have cited a paper for an
+architecture it did not implement, and the defense question "why ReGLU?" would
+have had no answer. We kept the corrected version precisely because the
+justification is fidelity, not performance — reporting it the other way round
+was available and would have been a lie.
+
+**Fix applied**
+
+```python
+# first=(i == 0) for the block list
+self.norm_attention = nn.Identity() if first else nn.LayerNorm(d_token)
+
+self.ffn = nn.Sequential(
+    nn.Linear(d_token, 2 * d_ffn),   # ReGLU consumes half its input
+    ReGLU(),
+    nn.Dropout(ffn_dropout),
+    nn.Linear(d_ffn, d_token),
+)
+
+decayed, undecayed = [], []
+for name, parameter in network.named_parameters():
+    exempt = name.startswith("tokenizer.") or "norm" in name or name.endswith(".bias")
+    (undecayed if exempt else decayed).append(parameter)
+```
+
+**Regression guard**
+
+`tests/test_deep.py::test_the_first_block_drops_the_attention_normalisation`,
+`::test_the_feed_forward_uses_the_paper_s_gated_activation`, and
+`::test_normalisation_gains_and_biases_escape_weight_decay`. The first asserts
+`Identity` on block 0 and `LayerNorm` on every later block, so the convenient
+uniform version cannot come back unnoticed.
 
 ### A-5 — **O** · Unverified Lending Club fields passed feature selection
 
@@ -253,7 +354,7 @@ Fill this in as entries are added; it is what a grader reads first.
 | A-5 | Unverified features passed the Lending Club selector | O | major | 105 selected, 77 unverified -> 6 default, 0 unverified | `test_lending_club_features_require_timing_review` |
 | A-2 | | C | | | |
 | A-3 | Fold scores over different windows made the ensemble look better | R | major | stacking +0.0042 on folds as printed (3 vs 4 windows) -> +0.0014 on matched windows; validation -0.0014 [-0.0022, -0.0007] | `test_leaderboard_shows_how_many_folds_each_cv_mean_covers` |
-| A-4 | | A | | | |
+| A-4 | AI-drafted architecture departed from the paper it cites | A | major | GELU instead of ReGLU, uniform pre-norm instead of the paper's first-layer removal, weight decay on every parameter -> all three corrected; 0.2501 -> 0.2486, i.e. noise, and kept for fidelity rather than for score | `test_the_first_block_drops_the_attention_normalisation` |
 
 ---
 
