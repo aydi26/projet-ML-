@@ -3,7 +3,7 @@
 Criterion 3 (3 pts) requires *"pinned dependencies; deterministic seeds"*.
 These tests are the proof.
 
-Remove `@pytest.mark.skip` as you implement `src/utils/`.
+The artefact tests write into a temporary directory, never into experiments/.
 """
 
 from __future__ import annotations
@@ -13,10 +13,19 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
-pytestmark = pytest.mark.skip(reason="TODO(M3): implement src/utils/seeds.py and io.py")
+
+@pytest.fixture
+def artefact_dirs(tmp_path, monkeypatch):
+    """Point CONFIGS and RESULTS at a temporary folder for the test."""
+    from src import config
+
+    monkeypatch.setattr(config, "CONFIGS", tmp_path / "configs")
+    monkeypatch.setattr(config, "RESULTS", tmp_path / "results")
+    return tmp_path
 
 
 def test_seeding_is_reproducible():
@@ -51,10 +60,48 @@ def test_torch_is_deterministic():
     assert torch.allclose(init(), init())
 
 
-def test_run_artifacts_round_trip(tmp_path):
+def test_run_artifacts_round_trip(artefact_dirs):
     """A saved result must be readable back, or no number is traceable."""
     from src.utils.io import load_results, save_results
 
     rid = "test__dummy__seed42__20261117"
-    save_results({"metric": 0.5}, rid)
-    assert load_results(rid)["metric"] == 0.5
+    path = save_results({"metric": np.float64(0.5), "ci": np.array([0.4, 0.6])}, rid)
+    assert path.parent == artefact_dirs / "results"
+    loaded = load_results(rid)
+    assert loaded["metric"] == 0.5
+    assert loaded["ci"] == [0.4, 0.6]
+    assert loaded["run_id"] == rid
+
+
+def test_run_id_convention():
+    from src.utils.io import run_id
+
+    assert run_id("v0_1", "logreg", 42, "20261126") == "v0_1__logreg__seed42__20261126"
+    with pytest.raises(ValueError):
+        run_id("v0__1", "logreg", 42, "20261126")   # would make the id ambiguous
+    with pytest.raises(ValueError):
+        run_id("v0_1", "log/reg", 42, "20261126")   # would escape the folder
+    with pytest.raises(ValueError):
+        run_id("v0_1", "logreg", 42, "2026-11-26")
+
+
+def test_config_records_git_state_and_refuses_overwrite(artefact_dirs):
+    from src.utils.io import save_config
+
+    rid = "test__dummy__seed42__20261126"
+    path = save_config({"n_trials": 30, "models": ["logreg"]}, rid)
+    record = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert record["run_id"] == rid
+    assert record["n_trials"] == 30
+    assert set(record["git"]) == {"commit", "dirty"}
+    with pytest.raises(FileExistsError):
+        save_config({"n_trials": 99}, rid)
+    save_config({"n_trials": 99}, rid, overwrite=True)
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["n_trials"] == 99
+
+
+def test_missing_result_fails_loudly(artefact_dirs):
+    from src.utils.io import load_results
+
+    with pytest.raises(FileNotFoundError):
+        load_results("never__ran__seed42__20261126")
