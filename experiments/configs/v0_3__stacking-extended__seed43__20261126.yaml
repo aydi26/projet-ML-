@@ -1,0 +1,58 @@
+run_id: v0_3__stacking-extended__seed43__20261126
+git:
+  commit: 98cdc5e6fa7428a9ff0dac6d5e00e6a031f2d00e
+  dirty: false
+version: v0_3
+model: stacking
+feature_set: extended
+numeric:
+- annual_inc
+- fico_range_low
+- dti
+- revol_util
+- revol_bal
+- open_acc
+- total_acc
+- inq_last_6mths
+- delinq_2yrs
+- pub_rec
+- pub_rec_bankruptcies
+- mort_acc
+- acc_open_past_24mths
+- tot_cur_bal
+- loan_amnt
+- emp_length_num
+- credit_history_months
+- loan_to_income
+categorical:
+- home_ownership
+- purpose
+- verification_status
+seed: 43
+n_trials: 0
+n_folds: 3
+metric: pr_auc
+best_params:
+  members:
+  - logreg
+  - random_forest
+  - lightgbm
+  weights:
+  - 0.16647413347085266
+  - 0.30939083806434264
+  - 0.6457285039018295
+  intercept: 0.22844706447771382
+  C: 1.0
+  member_params:
+    logreg:
+      C: 0.009179823579122509
+    random_forest:
+      max_features: 0.17324197889962278
+      min_samples_leaf: 21
+      max_samples: 0.4267793945249053
+    lightgbm:
+      learning_rate: 0.013151432644657854
+      n_estimators: 723
+      num_leaves: 28
+      min_child_samples: 64
+      colsample_bytree: 0.5701042105664345

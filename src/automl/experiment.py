@@ -173,7 +173,7 @@ def record_version(
             {key: r[key] for key in (
                 "best_params", "cv_mean", "cv_std", "cv_folds", "n_trials", "n_folds",
                 "valid", "valid_ci", "train_metric", "seconds", "trials",
-            )} | {"compare": comparisons[model]},
+            )} | {"compare": comparisons[model]} | ({"extra": r["extra"]} if "extra" in r else {}),
             rid,
         )
         io.save_predictions(r["p_valid"], rid)
