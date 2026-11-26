@@ -37,12 +37,14 @@ def search_trace(version, models, date):
             for seed in SEEDS:
                 r = load_results(f"{version}__{m}-{fs}__seed{seed}__{date}")
                 values = np.array([t["value"] for t in r["trials"]])
-                best = int(np.argmax(values))
+                if values.size == 0:          # v0.3 runs no search
+                    values = np.array([np.nan])
+                best = int(np.nanargmax(values)) if r["trials"] else None
                 rows.append({
                     "feature_set": fs, "model": m, "seed": seed,
-                    "best_trial": best, "n_trials": len(values),
-                    "cv_best": values.max(), "cv_worst": values.min(),
-                    "within_0.001_of_best": int((values >= values.max() - 1e-3).sum()),
+                    "best_trial": best, "n_trials": len(r["trials"]),
+                    "cv_best": np.nanmax(values), "cv_worst": np.nanmin(values),
+                    "within_0.001_of_best": int((values >= np.nanmax(values) - 1e-3).sum()),
                     "folds": " ".join(f"{v:.4f}" for v in r["cv_folds"]),
                     "valid_roc": r["valid"]["roc_auc"],
                     "brier": r["valid"]["brier"], "brier_chance": r["valid"]["brier_chance"],
@@ -73,7 +75,7 @@ def reliability(y, p, n_bins=10):
 
 
 # Date of the recorded run of each earlier version, for the comparison columns.
-PREVIOUS_DATES = {"v0_1": "20261126", "v0_2": "20261126"}
+PREVIOUS_DATES = {"v0_1": "20261126", "v0_2": "20261126", "v0_3": "20261126"}
 V0_1_ORDER = ["logreg", "linear_svm", "decision_tree"]      # the order docs/10 v0.1 cites
 
 
@@ -108,6 +110,8 @@ def main():
         best = {k: scores[k] for k in ("logreg-approved", "logreg-extended", "decision_tree-extended")}
     else:
         best = {"v0_1 logreg-extended": preds("v0_1", "logreg", "extended")}
+        if args.version == "v0_3":
+            best["v0_2 lightgbm-extended"] = preds("v0_2", "lightgbm", "extended")
         best.update({k: v for k, v in scores.items() if k.endswith("extended")})
     best["int_rate"] = refs["int_rate"]
 

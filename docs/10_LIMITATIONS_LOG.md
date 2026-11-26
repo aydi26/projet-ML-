@@ -218,37 +218,89 @@ member.
 
 ## Version 0.3 — Ensemble
 
-**Released:** *TODO* **Owner:** M3
+**Released:** 2026-11-26   **Owner:** M3 (R)
+**Configs:** `experiments/configs/v0_3__<average|stacking>-<feature_set>__seed<42|43|44>__20261126.yaml`
+(12 runs, commit `98cdc5e`, clean tree)
+**Reproduce:** `python scripts/run_automl.py --version v0_3 --trials 30` (needs
+the recorded v0.1 and v0.2 runs; `--trials` is ignored, v0.3 runs no search),
+then `python scripts/analyse_version.py --version v0_3 --date 20261126`.
+Stacking weights and diversity are in each result file, under `best_params`
+and `extra.diversity`. Validation block 2015-H1, chance AP = 0.1512; the test
+block was not read.
 
 Covers *Step 3.5 — "Combine several algorithms for ensemble learning decision
 making"*.
 
 ### Limitation of v0.2 that motivated this version
+
 L2.4: the strong models are near copies of each other (rank agreement
 0.91–0.965), so whether combining them helps is an open question that only a
 measured ensemble answers. L2.2 decides nothing in advance: the random forest
 enters as a member and the stacking weights show whether it earns its place.
 
 ### Ensemble design
+
 | Field | Value |
 |---|---|
-| Base learners | *TODO* |
-| Combination rule | *TODO — voting / averaging / stacking* |
-| How meta-features are produced | *TODO* |
-| Why the base learners are diverse | *TODO — an ensemble of near-identical models adds nothing* |
-
-> ⚠️ If you stack, the meta-features must come from predictions the base learners
-> did not train on. With a time axis, be careful: a cross-validation scheme that
-> is not a partition of the data cannot be used by every stacking implementation.
+| Base learners | v0.1 logistic regression, v0.2 random forest, v0.2 LightGBM, each with the hyperparameters its own 30-trial search chose for this seed and feature set. **No new search**: the only parameters v0.3 learns are the stacking weights, so the equal-budget rule (doc 07 §2.1) is not broken in its favour |
+| Combination rules | **average** of the member probabilities (nothing learned, the control) and **stacking**: a logistic regression on the member logits, C = 1 |
+| How meta-features are produced | Out-of-fold predictions on the four **disjoint** rolling-origin windows (2013-H1, 2013-H2, 2014-H1, 2014-H2; 263k loans). Each row is predicted by a member fitted on earlier months only. sklearn's `StackingClassifier` is not used: it needs a partition of the rows, and the folds are not one (2012 is never a window). The stacker is then fitted on all four windows and applied to the members' recorded validation predictions |
+| Fold score of a combination | Forward-chained: window k is scored by a combiner fitted on the windows before k. Stacking is therefore scored on three windows, the average on four (see L3.3) |
+| Why the base learners might be diverse | Three mechanisms (a linear model, bagging, boosting). The measured answer is that they are not: see L3.1 |
 
 ### Measured performance
-| Metric | v0.2 | v0.3 | Δ [95 % CI] |
+
+Validation AP, mean of 3 seeds; Δ is the 95 % paired-bootstrap interval (seed
+42); "wins" counts the seeds whose interval lies above zero, "loses" those
+below.
+
+| Model | Features | AP | vs v0.2 LightGBM | vs baseline | vs grade | vs int_rate |
+|---|---|---|---|---|---|---|
+| average | approved | 0.2109 | +0.0005 [−0.0001, +0.0012], wins 1/3 | +0.0014 [+0.0004, +0.0024], **wins 3/3** | −0.0200, 0/3 | −0.0408, 0/3 |
+| stacking | approved | 0.2106 | +0.0002 [−0.0002, +0.0006], wins 1/3 | +0.0011 [−0.0003, +0.0024], 0/3 | −0.0203, 0/3 | −0.0411, 0/3 |
+| average | extended | 0.2598 | −0.0028 [−0.0040, −0.0017], **loses 3/3** | +0.0504, 3/3 | +0.0290, 3/3 | +0.0082, 3/3 |
+| stacking | extended | 0.2617 | −0.0014 [−0.0022, −0.0007], **loses 3/3** | +0.0518, 3/3 | +0.0304, 3/3 | +0.0096, 3/3 |
+| *v0.2 LightGBM (reference)* | extended | *0.2629* | — | *+0.0532* | *+0.0318* | *+0.0110* |
+
+Stacking weights on the member logits (logreg, random forest, LightGBM), by seed:
+
+| Features | Seed 42 | Seed 43 | Seed 44 |
 |---|---|---|---|
+| approved | 0.19, 0.48, 0.56 | 0.23, 0.59, 0.54 | 0.16, 0.27, 0.74 |
+| extended | 0.22, 0.34, 0.56 | 0.17, 0.31, 0.65 | 0.16, 0.15, 0.75 |
+
+ECE on validation, extended set, seed 42: stacking 0.0094, average 0.0141,
+v0.2 LightGBM 0.0112.
+
+**Verdict.**
+- **Extended features: v0.3 does not improve on v0.2.** Both combinations are
+  measurably worse than LightGBM alone in 3 of 3 seeds. Stacking loses less
+  than averaging, so learning the weights helps, but not enough. The best
+  model remains v0.2 LightGBM.
+- **Approved features: the average is the first model to beat the week-2
+  baseline by the decision rule** (3/3 seeds), but the gain is +0.0014 AP and
+  it does not beat v0.2 (1/3). It is a statistically detectable,
+  practically negligible change, and it does not lift the cap of L2.1.
 
 ### Limitations identified
+
 | # | Limitation | Evidence | Severity | Addressed in |
 |---|---|---|---|---|
-| L3.1 | *TODO* | | | v0.4 |
+| L3.1 | **The members make the same errors**, so there is almost nothing for a combination to cancel | Correlation of the errors y − p on the out-of-fold rows: 0.995–0.997 on the extended set, 0.998–0.9996 on the approved set (seed 42). On validation the stacked score agrees with v0.1 logreg at rank correlation 0.96 and with the average at 0.999 | High | v0.4 (Module 4): a member that errs elsewhere is the only way an ensemble can help. The diversity measure is `src/models/ensemble.py::diversity_report`, to apply to v0.4 before combining |
+| L3.2 | **The stacker is fitted where the members look alike, and applied where they do not.** It under-weights LightGBM | On the out-of-fold windows, where each member has seen 12–30 months, the members are close: AP 0.2279 (LightGBM), 0.2248 (RF), 0.2236 (logreg), seed 42. Refitted on all 36 training months, they separate on validation: 0.2629, 0.2566, 0.2512 (means). The tree ensembles gain more from data than the linear model, so the weights learned on the windows give LightGBM only 0.56–0.75 | High | Not fixed in v0.3. A remedy is to fit the stacker on a block predicted by members trained on as much history as the final ones, e.g. a holdout after the training block, which here would be validation itself and is excluded |
+| L3.3 | **Fold scores of the combinations are not comparable with those of single models** | Stacking skips the first window (2013-H1), the hardest one; its CV mean is over three windows. On the same three windows, seed 42, stacking scores 0.2278 against 0.2264 for LightGBM, a gain that **validation contradicts** (−0.0014) | Medium (reporting) | Compare fold scores on matched windows only; the report quotes validation for every version |
+| L3.4 | **Calibration improves, ranking does not** | Stacking ECE 0.0094 against 0.0112 for LightGBM; mean predicted PD 0.142 against 0.151 observed: the under-prediction of L1.6 and L2.5 remains, smaller | Low | Module 4 calibration, for whichever model is final |
+| L3.5 | **No slice where the ensemble wins** | Stacking stays below v0.2 LightGBM in each of the six months of 2015-H1 (e.g. 2015-04: 0.2720 vs 0.2742) and in every grade except A (0.0985 vs 0.0982); its gap to `int_rate` is positive in every grade and month | Low | — |
+
+### What we tried that did NOT work
+
+- **Averaging** three tuned members: −0.0031 AP against the best member on the
+  extended set (L3.1).
+- **Stacking** on out-of-fold predictions: −0.0012 AP against the best member
+  (L3.2), despite a fold score that suggested a gain (L3.3).
+- Not tried, on purpose: re-tuning the members inside the ensemble, or tuning
+  the stacker on validation. The first would give v0.3 a budget the others did
+  not have; the second would leave no clean block to report on.
 
 ---
 
@@ -284,12 +336,21 @@ Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 | Baseline | logreg C = 1, approved features (week 2) | AP 0.2095 [0.2055, 0.2139] | — | reference |
 | v0.1 | tuned logreg / tree / linear SVM, 30 TPE trials | approved 0.2096; extended 0.2512 | approved +0.0000 [−0.0001, +0.0001]; extended +0.0416 [+0.0378, +0.0456] | no gain on approved; extended beats grade (3/3), ties int_rate |
 | v0.2 | random forest and LightGBM, same budget | approved 0.2103; extended 0.2629 (LightGBM) | approved +0.0007 (0/3 vs v0.1); extended +0.0533 [+0.0492, +0.0574] | no gain on approved; extended LightGBM beats v0.1, grade and int_rate (3/3 each) |
-| v0.3 | | | | |
+| v0.3 | average and temporal stacking of logreg, RF, LightGBM; no search | approved 0.2109 (average); extended 0.2617 (stacking) | approved +0.0014 [+0.0004, +0.0024] (3/3); extended +0.0518 [+0.0479, +0.0559] | no improvement on v0.2: extended stacking loses to LightGBM 3/3; approved average beats the baseline 3/3 by a negligible +0.0014 |
 | v0.4 | | | | |
 
 ### If a version did not improve anything
 
-*TODO — Say so. A version that fails to beat its predecessor is a legitimate
-result when the comparison is fair and the reason is analysed. The rubric asks
-you to "analyze and critique your results"; manufacturing an improvement by
-under-tuning the previous version is the failure mode it is guarding against.*
+**v0.3 did not improve on v0.2**, and we report it as such. The comparison is
+fair: the members are the v0.1 and v0.2 models with their own tuned
+hyperparameters, v0.3 received no extra search, and LightGBM v0.2 is compared
+on exactly the predictions it reported. The reason is measured, not guessed:
+the members make the same errors (L3.1, error correlation ≥ 0.995) and the
+stacker is fitted on windows where they look more alike than they do once
+trained on the full history (L3.2). The fold scores even suggested a small
+gain that validation contradicts (L3.3), a reminder of why the decision rule
+reads validation, and why the test block is kept for the final model only.
+
+On the approved features, the average beats the week-2 baseline in 3 of 3
+seeds, but by +0.0014 AP: a detectable difference, not a useful one. The
+feature-set cap of L1.4 and L2.1 stands.

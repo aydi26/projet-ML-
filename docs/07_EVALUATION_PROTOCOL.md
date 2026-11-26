@@ -188,16 +188,17 @@ Reproduce a version: `python scripts/run_automl.py --version v0_1 --trials 30`.
 For each version, the slices it fails on, and whether the failure is shared by
 every model (a data or problem limitation) or specific to one (a model
 limitation). AP on the validation block, seed 42; "LC rate" is the lender's
-`int_rate`, a reference only; the v0.2 column is LightGBM on the extended set. Produced by `scripts/analyse_version.py`.
+`int_rate`, a reference only; the v0.2 column is LightGBM and the v0.3 column
+stacking, both on the extended set. Produced by `scripts/analyse_version.py`.
 
 | Slice | Baseline (approved) | v0.1 logreg (extended) | LC rate | v0.2 | v0.3 | v0.4 | Reading |
 |---|---|---|---|---|---|---|---|
-| Grade A (n = 30,625, prev. 0.058) | 0.0813 | 0.0945 | 0.0742 | 0.0982 | | | Within every grade A–F the model ranks better than the rate: its v0.1 weakness was between grades (doc 10 L1.3); v0.2 LightGBM also beats the rate overall |
-| Grade C (n = 33,681, prev. 0.190) | 0.2110 | 0.2419 | 0.2053 | 0.2497 | | | idem |
-| Grades E–F (n = 5,254) | 0.3217 / 0.4032 | 0.3581 / 0.4735 | 0.3396 / 0.4362 | 0.3765 / 0.5059 (LightGBM) | | | The tree is best here (0.375 / 0.481): possible non-linearity in the high-risk tail, small samples |
-| Home ownership MORTGAGE (n = 54,263) | 0.1689 | 0.2131 | 0.2191 | 0.2242 | | | Largest v0.1 gap to the rate, shared by every v0.1 model; closed by v0.2 LightGBM |
-| Source-verified income (n = 49,542) | 0.2131 | 0.2469 | 0.2529 | 0.2580 | | | Second-largest v0.1 gap to the rate; closed by v0.2 |
-| Issue month 2015-01 to 2015-06 | 0.198–0.221 | 0.237–0.260 | 0.236–0.259 | 0.247–0.274 | | | No month fails: no drift visible within six months |
+| Grade A (n = 30,625, prev. 0.058) | 0.0813 | 0.0945 | 0.0742 | 0.0982 | 0.0985 | | Within every grade A–F the model ranks better than the rate: its v0.1 weakness was between grades (doc 10 L1.3); v0.2 LightGBM also beats the rate overall |
+| Grade C (n = 33,681, prev. 0.190) | 0.2110 | 0.2419 | 0.2053 | 0.2497 | 0.2489 | | idem |
+| Grades E–F (n = 5,254) | 0.3217 / 0.4032 | 0.3581 / 0.4735 | 0.3396 / 0.4362 | 0.3765 / 0.5059 (LightGBM) | 0.3753 / 0.4997 | | The tree is best here (0.375 / 0.481): possible non-linearity in the high-risk tail, small samples |
+| Home ownership MORTGAGE (n = 54,263) | 0.1689 | 0.2131 | 0.2191 | 0.2242 | 0.2225 | | Largest v0.1 gap to the rate, shared by every v0.1 model; closed by v0.2 LightGBM |
+| Source-verified income (n = 49,542) | 0.2131 | 0.2469 | 0.2529 | 0.2580 | 0.2559 | | Second-largest v0.1 gap to the rate; closed by v0.2 |
+| Issue month 2015-01 to 2015-06 | 0.198–0.221 | 0.237–0.260 | 0.236–0.259 | 0.247–0.274 | 0.245–0.272 | | No month fails: no drift visible within six months |
 
 ---
 
@@ -234,3 +235,4 @@ here, and are raised with Module 2 rather than silently overridden:
 | 2026-11-26 | Protocol written; first full v0.1 run executing, no result read | — |
 | 2026-11-26 | Sections 4 and 5 filled from the v0.1 results; sections 1–3 unchanged | v0.1 run completed |
 | 2026-11-26 | v0.2 column of section 5 filled; v0.1 logreg added as a reference of v0.2 (doc 10) | v0.2 run completed |
+| 2026-11-26 | v0.3 column of section 5 filled; v0.2 LightGBM added as a reference of v0.3. Fold scores of combinations are compared on matched windows only (doc 10 L3.3) | v0.3 run completed |
