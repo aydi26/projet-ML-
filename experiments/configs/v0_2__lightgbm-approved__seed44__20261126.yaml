@@ -1,0 +1,25 @@
+run_id: v0_2__lightgbm-approved__seed44__20261126
+git:
+  commit: fd7bc17f98fb300f1a9995f31290e723e9fa0326
+  dirty: false
+version: v0_2
+model: lightgbm
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 44
+n_trials: 30
+n_folds: 4
+metric: pr_auc
+best_params:
+  learning_rate: 0.019139098176189532
+  n_estimators: 186
+  num_leaves: 8
+  min_child_samples: 758
+  colsample_bytree: 0.8142978520911394
