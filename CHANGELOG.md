@@ -15,6 +15,59 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 
 ---
 
+## [v0.3] — 2026-11-26 — Ensemble
+
+**Motivated by:** L2.4 (the strong v0.2 models are near copies of each other)
+**Owner:** M3 (R)   **Config:** `experiments/configs/v0_3__*__20261126.yaml` (12 runs, commit `98cdc5e`)
+
+### Added
+- `src/models/ensemble.py`: out-of-fold predictions on the four disjoint rolling-origin windows, average and stacking combiners, forward-chained fold scores, `diversity_report`
+- `src/automl/v0_3.py`: logreg (v0.1), random forest and LightGBM (v0.2) with their recorded hyperparameters; no new search
+### Results
+| Feature set | v0.2 LightGBM | v0.3 best | Δ [95 % CI], seed 42 |
+|---|---|---|---|
+| extended | 0.2629 | 0.2617 (stacking) | −0.0014 [−0.0022, −0.0007], loses 3/3 |
+| approved | 0.2103 | 0.2109 (average) | +0.0005 [−0.0001, +0.0012], wins 1/3 |
+### Known limitations
+- L3.1 the members make the same errors (error correlation ≥ 0.995) → v0.4
+- L3.2 the stacker is fitted on windows where the members look alike; L3.3 combination fold scores are not comparable with single models
+
+## [v0.2] — 2026-11-26 — Advanced algorithms
+
+**Motivated by:** L1.1 (linear families saturated), L1.2 (a single tree is too unstable)
+**Owner:** M3 (R)   **Config:** `experiments/configs/v0_2__*__20261126.yaml` (12 runs, commit `fd7bc17`)
+
+### Added
+- Random forest and LightGBM families in `src/models/classical.py`; `src/automl/v0_2.py`, with the v0.1 logreg as a reference
+### Changed
+- `_git_state` ignores untracked files, which had flagged 17 of the 18 v0.1 configs as dirty
+### Results
+| Feature set | v0.1 logreg | v0.2 LightGBM | Δ [95 % CI], seed 42 |
+|---|---|---|---|
+| extended | 0.2512 | 0.2629 | +0.0116 [+0.0095, +0.0137], wins 3/3; beats `int_rate` 3/3 |
+| approved | 0.2096 | 0.2103 | +0.0009 [−0.0007, +0.0024], wins 0/3 |
+### Known limitations
+- L2.1 capacity does not lift the approved features; L2.4 the strong models are near copies → v0.3
+- L2.6 the gain over `int_rate` must be confirmed on the test block in week 4
+
+## [v0.1] — 2026-11-26 — Standard AutoML
+
+**Motivated by:** the week-2 baseline (first version)
+**Owner:** M3 (R)   **Config:** `experiments/configs/v0_1__*__20261126.yaml` (18 runs, commit `7d90609`)
+
+### Added
+- `src/automl/pipeline.py` (Optuna TPE, 30 trials × 4 rolling-origin folds), `src/models/classical.py` (logreg, decision tree, linear SVM), `src/automl/experiment.py`, `src/automl/v0_1.py`, `scripts/run_automl.py`, `scripts/analyse_version.py`
+### Results
+| Feature set | Baseline | v0.1 logreg | Δ [95 % CI], seed 42 |
+|---|---|---|---|
+| approved | 0.2095 | 0.2096 | +0.0000 [−0.0001, +0.0001] |
+| extended (sensitivity) | 0.2095 | 0.2512 | +0.0416 [+0.0378, +0.0456]; beats `grade` 3/3, ties `int_rate` |
+### Known limitations
+- L1.1 linear families saturated; L1.2 the single tree is too unstable → v0.2
+- L1.4 the approved feature set caps every model below `grade` (data limitation, Module 1)
+
+---
+
 ## Template for each release
 
 ```markdown
@@ -37,9 +90,9 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 
 | Version | Name | Guideline step | Owner | Status |
 |---|---|---|---|---|
-| v0.1 | Standard AutoML | Step 2.5 | M3 | ☐ |
-| v0.2 | Advanced algorithms | Step 3.2 | M3 | ☐ |
-| v0.3 | Ensemble | Step 3.5 | M3 | ☐ |
+| v0.1 | Standard AutoML | Step 2.5 | M3 | ☑ released 2026-11-26 |
+| v0.2 | Advanced algorithms | Step 3.2 | M3 | ☑ released 2026-11-26 |
+| v0.3 | Ensemble | Step 3.5 | M3 | ☑ released 2026-11-26 |
 | v0.4 | Out-of-course algorithm | Step 3.6–3.8 | M4 | ☐ |
 
 > Step 3.5 (ensemble) and Step 3.6 (out-of-course algorithm) are **two separate

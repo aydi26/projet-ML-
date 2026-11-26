@@ -39,6 +39,9 @@ argument rather than a sequence of models tried at random.
 
 **Released:** 2026-11-26   **Owner:** M3 (R)
 **Configs:** `experiments/configs/v0_1__<model>-<feature_set>__seed<42|43|44>__20261126.yaml` (18 runs)
+at commit `7d90609`. 17 of them record `git.dirty: true` by mistake: `_git_state`
+counted the untracked configs written earlier in the same run. The code was
+unchanged throughout; the flag is fixed from v0.2 on (`src/utils/io.py`).
 **Reproduce:** `python scripts/run_automl.py --version v0_1 --trials 30`, then
 `python scripts/analyse_version.py --version v0_1 --date 20261126` for every
 diagnostic below. All numbers are on the 2015-H1 validation block
