@@ -11,10 +11,23 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+
 
 def save_figure(fig, name: str, *, dpi: int = 150) -> Path:
-    """Save to report/figures/<name>.png, creating the folder if needed."""
-    raise NotImplementedError("TODO(M4)")
+    """Save to report/figures/<name>.png, creating the folder if needed.
+
+    One place decides the resolution and the bounding box, so the figures in
+    the report are a set rather than a collection of whatever each notebook
+    happened to pass. Notebook 2.1 predates this and saves at 150 and 160 dpi
+    directly; routing it through here is on the backlog.
+    """
+    from src.config import FIGURES
+
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    path = FIGURES / f"{name}.png"
+    fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor=fig.get_facecolor())
+    return path
 
 
 def plot_missingness(df, *, top: int = 30):
@@ -112,5 +125,42 @@ def plot_target_over_time(df, time_column: str, target: str, *, freq: str = "Y")
 
 
 def plot_reliability(y_true, y_prob, *, n_bins: int = 10, label: str = ""):
-    """Reliability diagram: mean predicted probability vs observed rate."""
-    raise NotImplementedError("TODO(M4)")
+    """Reliability diagram: mean predicted probability vs observed rate.
+
+    The diagonal is perfect calibration. Points below it mean the model
+    promises more risk than the loans actually deliver, above it the reverse.
+    Bin counts are drawn underneath because a bin holding eight loans produces
+    a dot that looks like evidence and is not - the reason docs/05 reads the
+    two highest bins as noise rather than as high-risk bias.
+    """
+    import matplotlib.pyplot as plt
+
+    from src.evaluation.calibration import calibration_table
+
+    table = calibration_table(y_true, y_prob, n_bins=n_bins).dropna(subset=["observed_rate"])
+    fig, (ax, ax_n) = plt.subplots(
+        2, 1, figsize=(5.6, 5.4), sharex=True,
+        gridspec_kw={"height_ratios": [3, 1], "hspace": 0.12},
+    )
+    ax.plot([0, 1], [0, 1], color="#c3c2b7", lw=1, ls=(0, (4, 3)), zorder=1,
+            label="perfect calibration")
+    ax.plot(table["mean_predicted"], table["observed_rate"], "o-", color="#2a78d6",
+            lw=2, ms=6, zorder=2, label=label or "model")
+    upper = float(max(table["mean_predicted"].max(), table["observed_rate"].max())) * 1.1
+    ax.set_xlim(0, upper)
+    ax.set_ylim(0, upper)
+    ax.set_ylabel("observed default rate")
+    ax.set_title(f"Reliability{' — ' + label if label else ''}", loc="left",
+                 fontsize=10, fontweight="semibold")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.yaxis.grid(True, color="#e1e0d9"); ax.set_axisbelow(True)
+
+    ax_n.bar(table["mean_predicted"], table["n"], width=upper / (2.5 * n_bins),
+             color="#c3c2b7", linewidth=0)
+    ax_n.set_yscale("log")
+    ax_n.set_ylabel("loans")
+    ax_n.set_xlabel("mean predicted probability of default")
+    ax_n.yaxis.grid(True, color="#e1e0d9"); ax_n.set_axisbelow(True)
+    for axis in (ax, ax_n):
+        axis.spines["top"].set_visible(False); axis.spines["right"].set_visible(False)
+    return fig

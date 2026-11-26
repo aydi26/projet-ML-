@@ -62,14 +62,94 @@ def fit_gap(
     }
 
 
-def learning_curve(estimator, X, y, *, cv, sizes):
-    """Performance vs training-set size. Answers: would more data help?"""
-    raise NotImplementedError("TODO(M4)")
+def learning_curve(estimator, X, y, *, cv, sizes, metric: str = "pr_auc") -> pd.DataFrame:
+    """Performance vs training-set size. Answers: would more data help?
+
+    The rows kept at each size are the LAST ones of the fold's training window,
+    not a random sample: the folds here are forward-chained, so "half the data"
+    has to mean "the most recent half" rather than a draw spread over the whole
+    history. A random subsample would quietly answer a different question -
+    what happens with sparser history - and would flatter the curve.
+
+    A curve still rising at the full size says more vintages would help. A flat
+    one says the ceiling is the features or the model, which is the reading
+    that matters for a project that cannot collect more data.
+    """
+    from sklearn.base import clone
+
+    from .metrics import _metric_fn
+
+    score = _metric_fn(metric)
+    y = np.asarray(y).astype(int)
+    rows = []
+    for size in sizes:
+        if not 0 < size <= 1:
+            raise ValueError(f"sizes must be fractions in (0, 1]; got {size}.")
+        fold_scores, used = [], []
+        for train_idx, valid_idx in cv:
+            keep = max(1, int(round(len(train_idx) * size)))
+            subset = np.asarray(train_idx)[-keep:]          # the most recent rows
+            if len(np.unique(y[subset])) < 2:
+                continue
+            fitted = clone(estimator).fit(_rows(X, subset), y[subset])
+            fold_scores.append(float(score(y[valid_idx], _proba(fitted, _rows(X, valid_idx)))))
+            used.append(keep)
+        if not fold_scores:
+            continue
+        rows.append({
+            "size_fraction": float(size),
+            "n_train_mean": float(np.mean(used)),
+            "score_mean": float(np.mean(fold_scores)),
+            "score_std": float(np.std(fold_scores)),
+            "n_folds": len(fold_scores),
+        })
+    return pd.DataFrame(rows)
 
 
-def validation_curve(estimator, X, y, *, param_name, param_range, cv):
-    """Performance vs one hyperparameter. Answers: is capacity the bottleneck?"""
-    raise NotImplementedError("TODO(M4)")
+def validation_curve(
+    estimator, X, y, *, param_name, param_range, cv, metric: str = "pr_auc"
+) -> pd.DataFrame:
+    """Performance vs one hyperparameter. Answers: is capacity the bottleneck?
+
+    Both the training-fold and the validation-fold score are returned, because
+    the shape of the pair is the diagnosis: the two rising together means the
+    model is still underfitted, train rising while validation falls is the
+    classic overfitting elbow, and both flat means this knob is not what is
+    holding the model back - look elsewhere before tuning it further.
+    """
+    from sklearn.base import clone
+
+    from .metrics import _metric_fn
+
+    score = _metric_fn(metric)
+    y = np.asarray(y).astype(int)
+    rows = []
+    for value in param_range:
+        train_scores, valid_scores = [], []
+        for train_idx, valid_idx in cv:
+            fitted = clone(estimator).set_params(**{param_name: value}).fit(
+                _rows(X, train_idx), y[train_idx]
+            )
+            train_scores.append(float(score(y[train_idx], _proba(fitted, _rows(X, train_idx)))))
+            valid_scores.append(float(score(y[valid_idx], _proba(fitted, _rows(X, valid_idx)))))
+        rows.append({
+            param_name: value,
+            "train_mean": float(np.mean(train_scores)),
+            "valid_mean": float(np.mean(valid_scores)),
+            "valid_std": float(np.std(valid_scores)),
+            "gap": float(np.mean(train_scores) - np.mean(valid_scores)),
+        })
+    return pd.DataFrame(rows)
+
+
+def _rows(X, idx):
+    return X.iloc[idx] if hasattr(X, "iloc") else X[idx]
+
+
+def _proba(estimator, X) -> np.ndarray:
+    """Positive-class probability, whatever the estimator calls its classes."""
+    classes = list(getattr(estimator, "classes_", [0, 1]))
+    return np.asarray(estimator.predict_proba(X))[:, classes.index(1)]
 
 
 def slice_performance(
@@ -148,5 +228,78 @@ def perturbation_test(model, X, y, *, perturbation: str, magnitude: float):
     outliers and violated assumptions. Measuring the degradation beforehand
     beats guessing at the defense. Record results in
     docs/08_RISK_REGISTER.md section 2.1.
+
+    `model` is anything with a `predict_proba`, or a plain callable returning
+    the positive-class probability - the v0.4 scorer is the latter.
+
+    Perturbations, all applied to the numeric columns only, because shifting a
+    category means inventing a level the encoder has never seen and that is a
+    different experiment:
+
+    ``"shift"``   add `magnitude` x the column's standard deviation to every
+                  row. This is covariate shift in its plainest form: incomes
+                  drift upward, the model is not retrained.
+    ``"noise"``   add Gaussian noise of that standard deviation. Measurement
+                  error rather than drift.
+    ``"missing"`` blank `magnitude` of the values at random, so the pipeline's
+                  imputer has to carry them. Answers what a degraded feed costs.
+
+    Both average precision and the Brier score are reported, and the pair is
+    the point. A uniform ``"shift"`` moves every score of a linear model by the
+    same amount on the logit scale, so the RANKING is untouched and average
+    precision does not move at all - while the probabilities, and therefore the
+    Brier score, degrade badly. Reporting only a ranking metric would make
+    covariate shift look harmless, which is precisely the mistake this test
+    exists to prevent.
     """
-    raise NotImplementedError("TODO(M4)")
+    from .metrics import _metric_fn
+
+    if not 0 <= magnitude:
+        raise ValueError("magnitude must be non-negative.")
+    if perturbation not in {"shift", "noise", "missing"}:
+        raise ValueError(
+            f"Unknown perturbation {perturbation!r}; choose shift, noise or missing."
+        )
+    if not hasattr(X, "copy"):
+        raise TypeError("perturbation_test needs a DataFrame to know which columns are numeric.")
+
+    score = _metric_fn("pr_auc")
+    y = np.asarray(y).astype(int)
+    predict = model if callable(model) and not hasattr(model, "predict_proba") else (
+        lambda frame: _proba(model, frame)
+    )
+
+    numeric = [c for c in X.columns if pd.api.types.is_numeric_dtype(X[c])]
+    if not numeric:
+        raise ValueError("No numeric column to perturb.")
+
+    rng = np.random.default_rng(0)
+    perturbed = X.copy()
+    for column in numeric:
+        values = perturbed[column].astype(float)
+        if perturbation == "shift":
+            perturbed[column] = values + magnitude * values.std()
+        elif perturbation == "noise":
+            perturbed[column] = values + rng.normal(0, magnitude * values.std(), len(values))
+        else:
+            mask = rng.random(len(values)) < magnitude
+            perturbed.loc[mask, column] = np.nan
+
+    from sklearn.metrics import brier_score_loss
+
+    p_before, p_after = predict(X), predict(perturbed)
+    before, after = float(score(y, p_before)), float(score(y, p_after))
+    brier_before = float(brier_score_loss(y, p_before))
+    brier_after = float(brier_score_loss(y, p_after))
+    return {
+        "perturbation": perturbation,
+        "magnitude": float(magnitude),
+        "n_columns_perturbed": len(numeric),
+        "pr_auc_before": before,
+        "pr_auc_after": after,
+        "drop": before - after,
+        "relative_drop": (before - after) / before if before else float("nan"),
+        "brier_before": brier_before,
+        "brier_after": brier_after,
+        "brier_increase": brier_after - brier_before,
+    }
