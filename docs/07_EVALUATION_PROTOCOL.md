@@ -5,8 +5,15 @@
 > *Step 3.4 — "Analyze and critique your results using an evaluation protocol"*.
 > Feeds the report section **Results → Metrics**.
 
-This document is the contract that makes model comparisons meaningful. Fix it
-before running experiments; every model in `src/automl/` is measured by it.
+This document is the contract that makes model comparisons meaningful. Every
+model in `src/automl/` is measured by it. It was written on 2026-11-26, while
+the first full v0.1 run was executing and before any of its results had been
+read; sections 4 and 5 are filled from those results afterwards, and any later
+change to sections 1–3 is logged in section 7.
+
+The split, the folds and the population are frozen by Module 2 in
+`docs/04_LEARNING_TESTING_PLAN.md`. This document does not repeat them; it fixes
+how models are searched, scored and compared on top of them.
 
 ---
 
@@ -16,128 +23,206 @@ before running experiments; every model in `src/automl/` is measured by it.
 
 | Field | Value |
 |---|---|
-| Metric | *TODO* |
-| Why it fits the business case | *TODO — reference doc 00 §2.2* |
-| Value for a random model | *TODO* |
-| Value for a perfect model | *TODO* |
-| Sensitive to class prevalence? | *TODO* |
+| Metric | **Average precision** (`pr_auc` in the code): the area under the precision–recall curve, computed by `sklearn.metrics.average_precision_score` through `src/evaluation/metrics.py` |
+| Why it fits the business case | The output is a risk ranking for an underwriter (doc 00 §2.1), so the metric must score a ranking, not a thresholded decision. Under a 13–15 % default rate, average precision moves when the riskiest-ranked loans are more often real defaults, which is what an underwriter reviewing the top of the list consumes. |
+| Value for a random model | The prevalence of the block being scored: **0.1325** on train, **0.1512** on validation, **0.1470** on test. Always reported next to the metric (`pr_auc_chance`). |
+| Value for a perfect model | 1.0 |
+| Sensitive to class prevalence? | **Yes.** Average precision is not comparable across blocks of different prevalence: the week-2 baseline scores higher on validation (0.2095) than on train (0.1894) only because validation has more defaults. Across blocks, compare the lift over each block's own chance level, never the raw value. |
 
-*TODO — Justify against the alternatives you rejected. Under imbalance,
-accuracy rewards predicting the majority; ROC-AUC is insensitive to prevalence
-and stays flattering; PR-AUC has a floor equal to the positive rate, so the
-improvement over chance is directly readable. Pick, and say why.*
+**Rejected alternatives.**
+
+- *Accuracy* — an always-repay rule already scores 84.9 % on validation; it rewards ignoring the minority class.
+- *ROC-AUC* — insensitive to prevalence, so it stays flattering under imbalance, and the week-1 specification fixed average precision as the success criterion. It is reported as a secondary metric.
+- *F1 or recall at a threshold* — they need an operating threshold, and the snapshot carries no loss-given-default or funding cost from which to derive one (doc 00 §2.2). Choosing 0.5 by convention would be arbitrary.
 
 ### 1.2 Secondary metrics
 
 | Metric | What it adds | Why it is not primary |
 |---|---|---|
-| *TODO* | | |
+| ROC-AUC | A prevalence-free ranking summary, comparable with the literature | Flattering under imbalance; not the week-1 criterion |
+| Brier score | Accuracy of the probability level, not only the ranking | Dominated by the irreducible variance of a ~15 % event, so it moves little between models |
+| ECE (10 bins) | Calibration error, read with the reliability table | Says nothing about ranking |
+| Train metric | The train–validation gap, the first over/underfitting signal | Not an estimate of generalisation |
+| Fold scores (4) and their spread | Stability of a configuration across vintages | Measured on the training block only |
+
+Precision, recall and F1 at a threshold are computed by `evaluate()` but are not
+reported for model selection: without a cost ratio, no threshold is defensible
+(see above).
 
 ### 1.3 Calibration metrics
 
-*TODO — If the business case needs probabilities rather than a ranking,
-calibration is not optional. Brier score, ECE, reliability diagram. Note which
-calibration methods preserve the ranking (and therefore leave AUC unchanged).*
+The business case needs a ranking first; probabilities matter for the Brier
+score, the ECE and any later pricing discussion. Calibration is therefore
+measured (Brier, ECE) but **not** used to select models. When a model is
+calibrated, the map is fitted on validation rows only (doc 04 §5, vector 7). A
+strictly monotone map (Platt/sigmoid, temperature) leaves the ranking, and so
+average precision and ROC-AUC, unchanged; isotonic regression creates ties and
+can move them slightly. The linear SVM of v0.1 is wrapped in a Platt map fitted
+by 3-fold cross-validation inside the training rows it is given, because
+`LinearSVC` outputs a margin, not a probability.
 
 ---
 
 ## 2. Comparison rules
 
-These are the rules that make the Milestone 4 table defensible.
-
 ### 2.1 Equal budget
 
-**Every model family gets the same hyperparameter-search budget.**
+**Every model family gets the same search budget: 30 Optuna TPE trials, each
+trial scored by the mean average precision over the same 4 rolling-origin
+folds.** It is enforced in code: every version calls the single function
+`src/automl/pipeline.py::search_hyperparameters`, with one `n_trials` and one
+list of folds, and the run records `n_trials` and `n_folds` for each model.
 
-| Family | Budget (trials) | Search method | Search space size |
+| Family | Budget (trials × folds) | Search method | Search space |
 |---|---|---|---|
-| Baseline | *TODO* | | |
-| v0.2 advanced | *TODO* | | |
-| v0.3 ensemble | *TODO* | | |
-| v0.4 out-of-course | *TODO* | | |
+| Week-2 baseline (C = 1) | none — fixed reference | — | — |
+| v0.1 logistic regression | 30 × 4 | Optuna TPE, seeded, no pruning | `C` ∈ [1e-4, 1e2], log |
+| v0.1 decision tree | 30 × 4 | same | `max_depth` 2–20, `min_samples_leaf` 20–5,000 (log), `criterion` |
+| v0.1 linear SVM | 30 × 4 | same | `C` ∈ [1e-4, 1e2], log |
+| v0.2 advanced | 30 × 4 | same | *to be fixed with v0.2* |
+| v0.3 ensemble | 30 × 4 for each tuned component | same | *to be fixed with v0.3* |
+| v0.4 out-of-course | 30 × 4 | same, or the same number of configurations if module 4 searches differently | doc 11 |
 
-> Comparing a tuned new model against an untuned baseline is the most common way
-> to manufacture a fake improvement. If budgets differ for a practical reason,
-> say so explicitly and treat the comparison as indicative only.
+**The baseline is untuned, and this is handled explicitly rather than hidden.**
+The week-2 baseline is a logistic regression with `C = 1` on the approved
+features. v0.1's logistic regression on the *same* features is exactly that
+model with the full 30-trial budget, so it is the **tuned baseline**: comparing
+later versions with it removes the "tuned newcomer against an untuned baseline"
+bias. The fixed `C = 1` baseline stays in the tables as the reference the
+week-2 report published.
+
+Why no pruning, and why trials run one at a time: pruning stops weak trials
+early, so different families would receive different amounts of computation;
+parallel trials finish in a machine-dependent order and would change which
+configurations TPE proposes next.
 
 ### 2.2 Identical everything else
 
 | Held constant | Value |
 |---|---|
-| Splits | *TODO* |
-| Feature set | *TODO* |
-| Label definition | *TODO* |
-| Metric computation code | *TODO — one shared function, not reimplemented per model* |
+| Splits | Train 2012-01…2014-12, validation 2015-01…2015-06, test 2015-07…2015-12 (doc 04 §2.2) |
+| Search folds | The 4 rolling-origin folds of doc 04 §2.3, positions into the training block; splitter objects such as `KFold` are refused by `_check_folds` |
+| Feature sets | `approved` — Module 1's allowlist (6 inputs, 23 encoded columns, 21 after `decorrelate`); `extended` — the 21 week-2 sensitivity fields, **a sensitivity, not the headline**, until Module 1 signs them off |
+| Preprocessing | Module 1's `build_preprocessor`, refitted per fold inside the Pipeline; scaling only for linear families |
+| Class weighting | None, for every family (as the week-2 baseline) |
+| Label definition | Doc 01 §3.1, unchanged |
+| Metric computation code | One shared implementation, `src/evaluation/metrics.py` (`evaluate`, `bootstrap_ci`, `compare`) |
+| Seeds | 42, 43, 44 — fixed in `src/automl/experiment.py::SEEDS` before any result was seen; each seeds the search and the models |
+| Test block | Dropped at load by `load_experiment_data`; no version can read it |
 
 ### 2.3 Uncertainty
 
 | Field | Value |
 |---|---|
-| Method | *TODO — bootstrap over test rows, repeated seeds, or both* |
-| Resamples / seeds | *TODO* |
-| Interval reported | *TODO — e.g. 95 % percentile* |
+| Method | Both: a bootstrap over validation rows (sampling variance) **and** three seeds (training and search variance) |
+| Resamples / seeds | 1,000 resamples per interval; seeds 42, 43, 44 |
+| Interval reported | 95 % percentile interval |
+| Paired comparisons | `compare()` resamples the **same** rows for both models, so their shared noise cancels |
 
-*TODO — Repeated seeds measure training variance; bootstrapping the test set
-measures sampling variance. They answer different questions. Say which you are
-reporting, or report both.*
+The bootstrap answers "how much would this score move on another validation set
+of the same size"; the seeds answer "how much does it move if we re-run the
+search and the training". They are reported separately, never merged.
 
 ### 2.4 Decision rule
 
-**Model A is declared better than model B when:** *TODO*
+**Model A is declared better than model B when, on the validation block, the
+95 % paired-bootstrap interval of the average-precision difference A − B lies
+entirely above zero in at least two of the three seeds.**
 
-*TODO — Write this as a falsifiable rule, e.g. "the 95 % interval on the
-difference excludes zero". Without it, the comparison becomes a reading of the
-third decimal, and overlapping intervals get reported as a win.*
+- If the interval contains zero, the result is **"no detectable difference"**,
+  not a win for the higher point estimate.
+- Two individual intervals that overlap are **not** evidence of no difference,
+  and two that do not overlap are not required for a difference: only the
+  interval on the difference answers the question.
+- This is the rule of doc 04 §6 and of the week-1 success criterion; the code
+  counts it per reference (`wins_<reference>` in the seed summary).
+- References every version is compared with: the week-2 baseline, the lender's
+  grade and the lender's interest rate. The grade and the rate are grey-zone
+  orderings, used as references only, never as features.
+
+The **test block** is scored once, in week 4, for the final model only, with the
+same rule. A selection decision taken after looking at test turns it into a
+validation block, which must then be stated.
 
 ---
 
 ## 3. Experiment tracking
 
-Every run writes a record so that any number in the report can be traced back.
+Every run writes a record, so that any number in the report can be traced back.
 
 | Field | Where |
 |---|---|
-| Configuration | `experiments/configs/<run_id>.yaml` (committed) |
-| Metrics | `experiments/results/<run_id>.json` (gitignored) |
-| Seed | in the config |
-| Git commit of the code | in the config |
+| Configuration | `experiments/configs/<run_id>.yaml` (committed): version, model, feature set, columns, seed, budget, folds, best hyperparameters |
+| Git state | in the config: commit hash and a `dirty` flag if uncommitted code was used |
+| Metrics | `experiments/results/<run_id>.json` (gitignored): CV scores per fold, every trial, validation metrics and interval, paired comparisons |
+| Validation probabilities | `experiments/results/<run_id>.npy` (gitignored), for paired comparisons by later versions and by Module 4 |
+| Seed summary | `experiments/results/<version>__summary-<feature_set>__<date>.csv` |
+| Environment | `requirements.txt` pins, installed in `.venv` (verified: no version differs from the pins) |
 
-*TODO — Define the `run_id` convention, e.g. `v0_2__lgbm__seed42__20261124`.*
+`run_id` convention: `<version>__<model>-<feature_set>__seed<seed>__<YYYYMMDD>`,
+e.g. `v0_1__logreg-approved__seed42__20261126`. A committed config cannot be
+overwritten silently (`save_config` refuses unless `--overwrite` is passed).
+
+Reproduce a version: `python scripts/run_automl.py --version v0_1 --trials 30`.
 
 ---
 
 ## 4. Diagnostics run for every model
 
-| Diagnostic | Purpose | Output |
-|---|---|---|
-| Train vs validation gap | overfitting / underfitting | table |
-| Learning curve | is more data the bottleneck? | figure |
-| Validation curve | is capacity the bottleneck? | figure |
-| Reliability diagram | calibration | figure |
-| Confusion matrix at the chosen threshold | operating point | table |
-| Per-slice performance | failure modes | table |
-| Residual / error analysis | what is systematically missed | prose |
-
-*TODO — Tick which ones you actually produce. The rubric asks you to "analyze
-and critique", which needs more than one aggregate number per model.*
+| Diagnostic | Purpose | Output | Status |
+|---|---|---|---|
+| Train vs validation gap | overfitting / underfitting | table (`train_pr_auc` beside `valid_pr_auc`, with lift over chance) | ✅ produced by every run |
+| Fold scores and spread | stability across vintages | table (`cv_folds`, `cv_std`) | ✅ produced by every run |
+| Search trace | was the budget exhausted, does the optimum sit on a bound? | the 30 trials in each result file | ✅ recorded; to be read in doc 10 |
+| Learning curve | is more data the bottleneck? | figure | ☐ not yet produced |
+| Validation curve | is capacity the bottleneck? | figure | ☐ not yet — the tree's `max_depth` trials give a first view |
+| Reliability diagram | calibration | figure | ☐ not yet for v0.1 (Brier and ECE are computed) |
+| Confusion matrix at a threshold | operating point | table | ✗ not produced: no defensible threshold (section 1.1) |
+| Per-slice performance | failure modes | table | ☐ not yet produced |
+| Error analysis | what is systematically missed | prose | ☐ after v0.1 results |
 
 ---
 
 ## 5. Failure-mode analysis
 
-*TODO — For each model: which slices does it fail on, and is the failure the
-same across models? A failure shared by every model is a data or problem
-limitation; a failure specific to one model is a model limitation. The
-distinction is the critical analysis the rubric rewards.*
+*To be filled from the v0.1 results (and each later version): for each model,
+which slices it fails on, and whether the failure is shared by every model (a
+data or problem limitation) or specific to one (a model limitation).*
 
-| Slice | Baseline | v0.2 | v0.3 | v0.4 | Reading |
-|---|---|---|---|---|---|
-| *TODO* | | | | | |
+| Slice | Baseline | v0.1 | v0.2 | v0.3 | v0.4 | Reading |
+|---|---|---|---|---|---|---|
+| *pending* | | | | | | |
 
 ---
 
 ## 6. What would change our conclusion
 
-*TODO — Name the observation that would make you abandon your main claim.
-A conclusion that no evidence could overturn is not a scientific conclusion,
-and this is a likely "what-if" question at the defense.*
+The main claims this protocol is set up to test, and the observation that would
+overturn each:
+
+| Claim | Overturned if |
+|---|---|
+| The feature set, not the algorithm, limits performance (suggested by week 2) | A higher-capacity family on the **approved** features beats the tuned logistic regression by an interval excluding zero in 2 of 3 seeds |
+| A model beats the lender's grade | The paired interval against `grade` contains zero in 2 of 3 seeds, or the gain vanishes on the test block in week 4 |
+| The extended features add real signal | The extended-set gain is not reproduced on the test block, or disappears once the 2012 missingness indicators are removed |
+| The ranking is stable over time | Fold scores trend downward with the vintage, or validation lift falls well below train lift |
+
+---
+
+## 7. Alignment with doc 04 and change log
+
+Two statements in `docs/04_LEARNING_TESTING_PLAN.md` differ from what is applied
+here, and are raised with Module 2 rather than silently overridden:
+
+1. Doc 04 §3 says penalties are tuned "against the 2015-H1 validation block",
+   while doc 04 §2.3 selects hyperparameters on the four training-block folds.
+   This protocol applies §2.3: **hyperparameters are tuned on the folds only**,
+   and validation scores each refitted winner once. Tuning on validation and
+   then reporting validation would make the reported number optimistic.
+2. Doc 04 §6 lists the baseline among the families that receive 30 trials; the
+   week-2 baseline is in fact fixed at `C = 1`. Section 2.1 above resolves it:
+   v0.1's logistic regression on the approved features is the tuned baseline.
+
+| Date | Change | Reason |
+|---|---|---|
+| 2026-11-26 | Protocol written; first full v0.1 run executing, no result read | — |
