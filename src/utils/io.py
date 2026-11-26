@@ -101,6 +101,27 @@ def save_results(metrics: dict[str, Any], rid: str) -> Path:
     return path
 
 
+def save_predictions(p: np.ndarray, rid: str) -> Path:
+    """Write experiments/results/<rid>.npy: validation probabilities, row order kept.
+
+    Later versions (and module 4) compare against a model with a PAIRED
+    bootstrap, which needs the raw probabilities on the same rows, not the
+    aggregated score. Gitignored with the other results.
+    """
+    p = np.asarray(p, dtype=float).ravel()
+    path = config.RESULTS / f"{rid}.npy"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.save(path, p)
+    return path
+
+
+def load_predictions(rid: str) -> np.ndarray:
+    path = config.RESULTS / f"{rid}.npy"
+    if not path.exists():
+        raise FileNotFoundError(f"No predictions for {rid!r}; re-run the experiment.")
+    return np.load(path)
+
+
 def load_results(rid: str) -> dict[str, Any]:
     """Read back a stored result."""
     path = config.RESULTS / f"{rid}.json"

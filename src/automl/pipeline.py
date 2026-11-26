@@ -235,7 +235,7 @@ def run_automl(
                 raise ValueError(f"No builder for {name!r}: pass builders or columns.")
             from src.models import classical
 
-            build = classical.model_builder(name, *columns)
+            build = classical.model_builder(name, *columns, seed=seed)
         search = search_hyperparameters(
             name, X_train, y_train, cv=cv, n_trials=n_trials, metric=metric,
             seed=seed, build=build, space=spaces.get(name),

@@ -100,6 +100,14 @@ def test_config_records_git_state_and_refuses_overwrite(artefact_dirs):
     assert yaml.safe_load(path.read_text(encoding="utf-8"))["n_trials"] == 99
 
 
+def test_predictions_round_trip(artefact_dirs):
+    from src.utils.io import load_predictions, save_predictions
+
+    p = np.random.default_rng(0).random(50)
+    save_predictions(p, "test__dummy__seed42__20261126")
+    assert np.array_equal(load_predictions("test__dummy__seed42__20261126"), p)
+
+
 def test_missing_result_fails_loudly(artefact_dirs):
     from src.utils.io import load_results
 

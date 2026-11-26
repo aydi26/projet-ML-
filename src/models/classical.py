@@ -87,25 +87,25 @@ class DropCorrelatedColumns(BaseEstimator, TransformerMixin):
 # ---------------------------------------------------------------------------
 # One constructor per family. `params` come from the search space below.
 # ---------------------------------------------------------------------------
-def _logreg(C: float = 1.0):
+def _logreg(random_state: int, C: float = 1.0):
     # L2 only. Measured on the training block (2026-11-26): an L1 fit with
     # liblinear took from 0.2 s to 49 s depending on C, for the same validation
     # AP as L2 (0.2096 at C = 1). Its usual benefit, dropping redundant
     # columns, is already done by `decorrelate`.
     return LogisticRegression(
         C=C, l1_ratio=0.0, solver="liblinear", class_weight=None,
-        max_iter=1000, random_state=SEED,
+        max_iter=1000, random_state=random_state,
     )
 
 
-def _decision_tree(max_depth: int = 6, min_samples_leaf: int = 200, criterion: str = "gini"):
+def _decision_tree(random_state: int, max_depth: int = 6, min_samples_leaf: int = 200, criterion: str = "gini"):
     return DecisionTreeClassifier(
         max_depth=max_depth, min_samples_leaf=min_samples_leaf, criterion=criterion,
-        class_weight=None, random_state=SEED,
+        class_weight=None, random_state=random_state,
     )
 
 
-def _linear_svm(C: float = 1.0):
+def _linear_svm(random_state: int, C: float = 1.0):
     # LinearSVC outputs a margin, not a probability. A sigmoid (Platt) map turns
     # it into one; it is monotone, so it does not change the ranking. The map is
     # fitted by 3-fold CV inside the training rows the pipeline is given, so it
@@ -114,7 +114,7 @@ def _linear_svm(C: float = 1.0):
     # L2 only, as for logreg: measured, L1 took 30 s per fit against 2 s for L2,
     # for validation AP 0.2088 against 0.2086.
     svm = LinearSVC(C=C, penalty="l2", dual=False, class_weight=None,
-                    max_iter=5000, random_state=SEED)
+                    max_iter=5000, random_state=random_state)
     return CalibratedClassifierCV(svm, method="sigmoid", cv=3, ensemble=False)
 
 
@@ -145,7 +145,9 @@ _SPACES = {
 }
 
 
-def build_model(name: str, numeric: list[str], categorical: list[str], y_train=None, **params):
+def build_model(
+    name: str, numeric: list[str], categorical: list[str], y_train=None, *, seed: int = SEED, **params
+):
     """Return an unfitted Pipeline for the named algorithm.
 
     Dispatching through one function keeps the AutoML loop uniform and makes
@@ -153,6 +155,9 @@ def build_model(name: str, numeric: list[str], categorical: list[str], y_train=N
 
     `y_train` is accepted for signature compatibility with the other builders
     and is not used: no family here derives a setting from the labels.
+
+    `seed` is the random_state of the model, so that a run repeated under three
+    seeds varies the model as well as the search (docs/07 section 2.3).
     """
     if name not in _FAMILIES:
         raise ValueError(f"Unknown model {name!r}. Choose from {sorted(_FAMILIES)}.")
@@ -163,15 +168,15 @@ def build_model(name: str, numeric: list[str], categorical: list[str], y_train=N
     return Pipeline([
         ("preprocessor", build_preprocessor(list(numeric), list(categorical), scale=scale)),
         ("decorrelate", DropCorrelatedColumns()),
-        ("classifier", constructor(**params)),
+        ("classifier", constructor(seed, **params)),
     ])
 
 
-def model_builder(name: str, numeric: list[str], categorical: list[str]):
+def model_builder(name: str, numeric: list[str], categorical: list[str], *, seed: int = SEED):
     """`build(**params)` for the search: the columns fixed, the hyperparameters free."""
     if name not in _FAMILIES:
         raise ValueError(f"Unknown model {name!r}. Choose from {sorted(_FAMILIES)}.")
-    return lambda **params: build_model(name, numeric, categorical, **params)
+    return lambda **params: build_model(name, numeric, categorical, seed=seed, **params)
 
 
 def default_search_space(name: str) -> dict:
