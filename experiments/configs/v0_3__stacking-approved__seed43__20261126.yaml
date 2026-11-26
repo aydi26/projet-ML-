@@ -1,0 +1,43 @@
+run_id: v0_3__stacking-approved__seed43__20261126
+git:
+  commit: 98cdc5e6fa7428a9ff0dac6d5e00e6a031f2d00e
+  dirty: false
+version: v0_3
+model: stacking
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 43
+n_trials: 0
+n_folds: 3
+metric: pr_auc
+best_params:
+  members:
+  - logreg
+  - random_forest
+  - lightgbm
+  weights:
+  - 0.22926101361224885
+  - 0.5871927672279302
+  - 0.5401707484880082
+  intercept: 0.6533493592034323
+  C: 1.0
+  member_params:
+    logreg:
+      C: 0.06060536717796323
+    random_forest:
+      max_features: 0.1797099050468976
+      min_samples_leaf: 56
+      max_samples: 0.15233649494228702
+    lightgbm:
+      learning_rate: 0.012647994945768645
+      n_estimators: 174
+      num_leaves: 17
+      min_child_samples: 58
+      colsample_bytree: 0.4348549429358938

@@ -1,0 +1,41 @@
+run_id: v0_3__average-approved__seed44__20261126
+git:
+  commit: 98cdc5e6fa7428a9ff0dac6d5e00e6a031f2d00e
+  dirty: false
+version: v0_3
+model: average
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 44
+n_trials: 0
+n_folds: 4
+metric: pr_auc
+best_params:
+  members:
+  - logreg
+  - random_forest
+  - lightgbm
+  weights:
+  - 0.3333333333333333
+  - 0.3333333333333333
+  - 0.3333333333333333
+  member_params:
+    logreg:
+      C: 0.054532476889388636
+    random_forest:
+      max_features: 0.14261083876863168
+      min_samples_leaf: 79
+      max_samples: 0.40142012431424434
+    lightgbm:
+      learning_rate: 0.019139098176189532
+      n_estimators: 186
+      num_leaves: 8
+      min_child_samples: 758
+      colsample_bytree: 0.8142978520911394
