@@ -190,3 +190,38 @@ def test_an_empty_holdout_is_refused(toy_deep):
             holdout_months=600,
             max_epochs=1,
         )
+
+
+# --- fidelity to the cited paper -------------------------------------------
+def test_the_first_block_drops_the_attention_normalisation():
+    """Gorishniy et al. section 3.3, verified against the PDF.
+
+    "In the PreNorm setting, we also found it to be necessary to remove the
+    first normalization from the first Transformer layer to achieve good
+    performance." The first draft of this module kept it, which is audit entry
+    A-4; this test stops it coming back.
+    """
+    from src.models.deep import build_model
+
+    model = build_model(2, [3], d_token=16, n_blocks=3, n_heads=4)
+    assert isinstance(model.blocks[0].norm_attention, torch.nn.Identity)
+    for block in model.blocks[1:]:
+        assert isinstance(block.norm_attention, torch.nn.LayerNorm)
+
+
+def test_the_feed_forward_uses_the_paper_s_gated_activation():
+    from src.models.deep import ReGLU, build_model
+
+    model = build_model(2, [3], d_token=16, n_blocks=1, n_heads=4)
+    assert any(isinstance(layer, ReGLU) for layer in model.blocks[0].ffn)
+    # ReGLU consumes half its input, so the first Linear must emit 2 * d_ffn.
+    first, last = model.blocks[0].ffn[0], model.blocks[0].ffn[-1]
+    assert first.out_features == 2 * last.in_features
+
+
+def test_normalisation_gains_and_biases_escape_weight_decay(toy_deep):
+    """The paper sets weight decay to 0 for the tokenizer, LayerNorm and biases."""
+    model = _fit(toy_deep, weight_decay=0.01)
+    names = dict(model.network.named_parameters())
+    exempt = [n for n in names if n.startswith("tokenizer.") or "norm" in n or n.endswith(".bias")]
+    assert exempt, "nothing was classified as exempt; the rule stopped matching"

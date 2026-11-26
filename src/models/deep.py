@@ -176,19 +176,43 @@ class FeatureTokenizer(nn.Module):
         return torch.cat(tokens, dim=1)
 
 
-class TransformerBlock(nn.Module):
-    """One pre-norm block: attention then feed-forward, each with a residual."""
+class ReGLU(nn.Module):
+    """Gated linear unit with a ReLU gate: split in half, ReLU one, multiply.
 
-    def __init__(self, d_token, n_heads, d_ffn, attention_dropout, ffn_dropout, residual_dropout):
+    The paper uses ReGLU throughout (Shazeer 2020), noting it is reported to
+    beat GELU while they "did not observe strong difference between ReGLU and
+    ReLU in preliminary experiments". Implemented because the report cites that
+    paper as the justification for the architecture: a deviation would have to
+    be defended, and this one costs four lines.
+    """
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        value, gate = x.chunk(2, dim=-1)
+        return value * torch.relu(gate)
+
+
+class TransformerBlock(nn.Module):
+    """One pre-norm block: attention then feed-forward, each with a residual.
+
+    `first` drops the normalisation on the attention input. The paper: "In the
+    PreNorm setting, we also found it to be necessary to remove the first
+    normalization from the first Transformer layer to achieve good performance."
+    """
+
+    def __init__(
+        self, d_token, n_heads, d_ffn, attention_dropout, ffn_dropout, residual_dropout,
+        *, first: bool = False,
+    ):
         super().__init__()
-        self.norm_attention = nn.LayerNorm(d_token)
+        self.norm_attention = nn.Identity() if first else nn.LayerNorm(d_token)
         self.attention = nn.MultiheadAttention(
             d_token, n_heads, dropout=attention_dropout, batch_first=True
         )
         self.norm_ffn = nn.LayerNorm(d_token)
+        # ReGLU halves its input, so the first Linear emits 2 * d_ffn.
         self.ffn = nn.Sequential(
-            nn.Linear(d_token, d_ffn),
-            nn.GELU(),
+            nn.Linear(d_token, 2 * d_ffn),
+            ReGLU(),
             nn.Dropout(ffn_dropout),
             nn.Linear(d_ffn, d_token),
         )
@@ -225,9 +249,10 @@ class FTTransformer(nn.Module):
         d_ffn = max(1, int(round(d_token * ffn_factor)))
         self.blocks = nn.ModuleList(
             TransformerBlock(
-                d_token, n_heads, d_ffn, attention_dropout, ffn_dropout, residual_dropout
+                d_token, n_heads, d_ffn, attention_dropout, ffn_dropout, residual_dropout,
+                first=(i == 0),
             )
-            for _ in range(n_blocks)
+            for i in range(n_blocks)
         )
         self.head = nn.Sequential(nn.LayerNorm(d_token), nn.ReLU(), nn.Linear(d_token, 1))
 
@@ -324,8 +349,19 @@ def train(
 
     torch.manual_seed(seed)
     network = build_model(len(numeric), preprocessor.cardinalities(), **hyperparameters)
+    # The paper applies "0.0 for Feature Tokenizer, LayerNorm and biases".
+    # Decaying a normalisation gain or an embedding pulls it toward zero for no
+    # regularisation benefit, so the split is principled rather than cosmetic.
+    decayed, undecayed = [], []
+    for name, parameter in network.named_parameters():
+        exempt = name.startswith("tokenizer.") or "norm" in name or name.endswith(".bias")
+        (undecayed if exempt else decayed).append(parameter)
     optimiser = torch.optim.AdamW(
-        network.parameters(), lr=learning_rate, weight_decay=weight_decay
+        [
+            {"params": decayed, "weight_decay": weight_decay},
+            {"params": undecayed, "weight_decay": 0.0},
+        ],
+        lr=learning_rate,
     )
     # Plain BCE on the logit. No positive-class reweighting: every other family
     # in this project leaves the intercept alone so the probabilities stay
