@@ -39,11 +39,11 @@ chasing the third decimal of a score.
 | B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | O | B05 | ☒ |
 | B07 | Baseline + calibration | Milestone 2 · 25 % | P1 | | C | B06 | ☐ |
 | B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | C | B01 | ☐ |
-| B09 | AutoML v0.1 | Step 2.5 | P1 | | R | B07 | ☐ |
-| B10 | Evaluation protocol frozen | criterion 6 · 3 pts | P0 | | R | B03 | ☐ |
-| B11 | Limitations of v0.1 | Step 3.1 | P1 | | R | B09 | ☐ |
-| B12 | AutoML v0.2 — advanced algorithms | Step 3.2 | P1 | | R | B11 | ☐ |
-| B13 | AutoML v0.3 — ensemble | Step 3.5 | P1 | | R | B12 | ☐ |
+| B09 | AutoML v0.1 | Step 2.5 | P1 | | R | B07 | ☑ |
+| B10 | Evaluation protocol frozen | criterion 6 · 3 pts | P0 | | R | B03 | ☑ |
+| B11 | Limitations of v0.1 | Step 3.1 | P1 | | R | B09 | ☑ |
+| B12 | AutoML v0.2 — advanced algorithms | Step 3.2 | P1 | | R | B11 | ☑ |
+| B13 | AutoML v0.3 — ensemble | Step 3.5 | P1 | | R | B12 | ☑ |
 | B14a | Algorithm card §1–3: choose the algorithm, read the paper, explain it | Step 3.6–3.7 | P1 | | A | — | ◐ |
 | B14b | Algorithm card §4: tie the choice to a measured limitation | Step 3.1 · 3.6 | P1 | | A | B13 | ☐ |
 | B15 | AutoML v0.4 — implementation and comparison | Step 3.8 | P1 | | A | B14b | ☐ |
