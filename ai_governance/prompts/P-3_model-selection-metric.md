@@ -26,7 +26,7 @@ No metric, budget, feature set, split or seed policy was stated.
 | Where the faster bootstrap goes | « Dans metrics.py d'A » (module 4's file, to be reviewed by A) |
 | v0.2 families after a timing screen | « RF + LightGBM » |
 | v0.3 combination | « Moyenne + stacking » |
-| Runs | « commite mais ne lance aucun run » — R launched the v0.2 and v0.3 runs himself |
+| Runs | « commite mais ne lance aucun run » — R launched the v0.2 and v0.3 runs |
 
 ## 3. Outputs rejected or corrected (see the P-3 entry)
 

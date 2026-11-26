@@ -188,7 +188,7 @@ strongest evidence available for this criterion.
 >   Accuracy would have ranked the useless classifier first.
 > - Equal budget checked in every result file: 30 trials and 4 folds for every v0.1 and v0.2
 >   family; v0.3 runs no search and records `n_trials = 0`.
-> - R launched the v0.2 and v0.3 runs himself and checked that every config records a clean
+> - R launched the v0.2 and v0.3 runs and checked that every config records a clean
 >   git state (`dirty: false`).
 
 **Landed in the repo at**
