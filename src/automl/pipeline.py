@@ -130,14 +130,15 @@ def search_hyperparameters(
     n_trials: int,
     metric: str,
     seed: int,
-    build: Callable[..., Any] | None = None,
+    build: Callable[..., Any],
     space: dict[str, tuple] | None = None,
 ) -> dict[str, Any]:
     """Hyperparameter search for one algorithm. Returns best params and score.
 
-    `build(**params)` must return an UNFITTED estimator; `space` is the search
-    space. Both default to src/models/classical.py, and are injectable so the
-    search itself can be tested without the real models.
+    `build(**params)` must return an UNFITTED estimator, with the feature
+    columns already fixed (see classical.model_builder). `space` is the search
+    space and defaults to classical.default_search_space(model_name). Both are
+    injectable so the search itself can be tested without the real models.
 
     The search is deterministic for a given seed: TPE is seeded and trials run
     one at a time (n_jobs=1), because parallel trials finish in a
@@ -148,11 +149,10 @@ def search_hyperparameters(
     if not isinstance(n_trials, int) or n_trials < 1:
         raise ValueError("n_trials must be a positive integer.")
     folds = _check_folds(cv, len(X))
-    if build is None or space is None:
+    if space is None:
         from src.models import classical
 
-        build = build or (lambda **p: classical.build_model(model_name, **p))
-        space = classical.default_search_space(model_name) if space is None else space
+        space = classical.default_search_space(model_name)
 
     def objective(trial: optuna.Trial) -> float:
         params = {name: _suggest(trial, name, spec) for name, spec in space.items()}
@@ -201,12 +201,15 @@ def run_automl(
     seed: int,
     builders: dict[str, Callable[..., Any]] | None = None,
     spaces: dict[str, dict[str, tuple]] | None = None,
+    columns: tuple[list[str], list[str]] | None = None,
     n_boot: int = 1000,
 ) -> dict[str, dict[str, Any]]:
     """Search over models and hyperparameters; return the results per model.
 
     `cv` must be the folds from validation.splits.rolling_origin_folds, as
-    positions into X_train. `n_trials` is the shared budget: the same value for
+    positions into X_train. Each model is built by `builders[name]`, or, for
+    the families of src/models/classical.py, from `columns` =
+    (numeric, categorical). `n_trials` is the shared budget: the same value for
     every model here and for every later version, so the comparison in
     Milestone 4 is fair.
 
@@ -226,9 +229,16 @@ def run_automl(
     results: dict[str, dict[str, Any]] = {}
     for name in models:
         start = time.perf_counter()
+        build = builders.get(name)
+        if build is None:
+            if columns is None:
+                raise ValueError(f"No builder for {name!r}: pass builders or columns.")
+            from src.models import classical
+
+            build = classical.model_builder(name, *columns)
         search = search_hyperparameters(
             name, X_train, y_train, cv=cv, n_trials=n_trials, metric=metric,
-            seed=seed, build=builders.get(name), space=spaces.get(name),
+            seed=seed, build=build, space=spaces.get(name),
         )
         model = search.pop("build")(**search["best_params"]).fit(X_train, y_train)
         p_valid = _positive_proba(model, X_valid)
