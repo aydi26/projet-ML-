@@ -57,3 +57,8 @@ Group_*_DS_Project.zip
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Hand-over drops of experiment outputs. The canonical location is
+# experiments/results/ (also ignored); `results/` is where a teammate's zip
+# lands before it is copied across. 40 MB of .npy belongs in neither history.
+results/
