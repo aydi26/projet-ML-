@@ -126,26 +126,93 @@ interest rate, without using either as an input.
 
 ## Version 0.2 — Advanced algorithms
 
-**Released:** *TODO* **Owner:** M3
+**Released:** 2026-11-26   **Owner:** M3 (R)
+**Configs:** `experiments/configs/v0_2__<model>-<feature_set>__seed<42|43|44>__20261126.yaml`
+(12 runs, commit `fd7bc17`, clean tree)
+**Reproduce:** `python scripts/run_automl.py --version v0_2 --trials 30`, then
+`python scripts/analyse_version.py --version v0_2 --date 20261126`. Validation
+block 2015-H1, chance AP = 0.1512; the test block was not read.
 
 Covers *Step 3.2 — "Implement advanced versions of the algorithms seen in class"*.
 
 ### Limitation of v0.1 that motivated this version
+
 L1.1 (linear families saturated) and L1.2 (a single tree is too unstable to use
 non-linearity), with L1.3 and L1.4 as the two questions v0.2 must answer and
 L1.5 as the protocol gap it closes.
 
 ### What changed
-*TODO*
+
+| Stage | v0.1 | v0.2 |
+|---|---|---|
+| Families | logreg, decision tree, linear SVM | **random forest** (bagging, 300 trees) and **LightGBM** (gradient boosting) |
+| Search spaces | 1–3 knobs | capacity knobs only: RF `max_features`, `min_samples_leaf`, `max_samples`; LightGBM `learning_rate`, `n_estimators`, `num_leaves`, `min_child_samples`, `colsample_bytree` |
+| Seeds | change only the TPE trial order | also drive the bootstrap (RF) and the 80 % row subsampling (LightGBM) |
+| References | baseline, grade, int_rate | the same, **plus the v0.1 logreg** on the same feature set and seed |
+| Unchanged | | blocks, folds, feature sets, preprocessing, 30 TPE trials × 4 folds, bootstrap, decision rule (doc 07 §2.2) |
+
+Families not kept, from a timing screen on the extended training block:
+XGBoost (5.7 s per fit) and sklearn's HistGradientBoosting (7.5 s) are the same
+boosting mechanism as LightGBM (1.8 s). **Disclosure:** that screen also printed
+the validation AP of the four candidates at default settings. No hyperparameter
+was taken from it, but it may have influenced the choice of families. It is
+logged in `ai_governance/PROMPT_LOG.md`.
 
 ### Measured performance
-| Metric | v0.1 | v0.2 | Δ [95 % CI] |
-|---|---|---|---|
+
+Validation AP; Δ is the 95 % paired-bootstrap interval of the difference (seed
+42), "wins" counts the seeds whose interval lies above zero.
+
+| Model | Features | AP (mean of 3 seeds) | vs v0.1 logreg | vs grade | vs int_rate |
+|---|---|---|---|---|---|
+| random_forest | approved | 0.2093 | −0.0001 [−0.0022, +0.0019], 0/3 | −0.0215, 0/3 | −0.0423, 0/3 |
+| lightgbm | approved | 0.2103 | +0.0009 [−0.0007, +0.0024], 0/3 | −0.0205, 0/3 | −0.0413, 0/3 |
+| random_forest | extended | 0.2566 | +0.0060 [+0.0036, +0.0083], 3/3 | +0.0263, 3/3 | +0.0054 [+0.0006, +0.0104], **1/3** |
+| **lightgbm** | extended | **0.2629** | **+0.0116 [+0.0095, +0.0137], 3/3** | **+0.0318 [+0.0274, +0.0361], 3/3** | **+0.0110 [+0.0060, +0.0157], 3/3** |
+
+Secondary metrics (seed 42):
+
+| Model | Features | ROC-AUC | Brier (chance 0.1284) | ECE |
+|---|---|---|---|---|
+| v0.1 logreg | extended | 0.6703 | 0.1227 | 0.0125 |
+| random_forest | extended | 0.6771 | 0.1223 | 0.0153 |
+| lightgbm | extended | 0.6814 | 0.1217 | 0.0112 |
+
+**Verdict.**
+- **Approved features: no change.** Neither ensemble of trees beats the v0.1
+  logistic regression. This was the test of doc 07 §6's first claim, "the
+  feature set, not the algorithm, limits performance", and the claim stands.
+- **Extended features: LightGBM is the first model to beat the lender's
+  interest rate**, in 3 of 3 seeds, and it beats v0.1 in 3 of 3. The random
+  forest beats v0.1, but against `int_rate` only in 1 of 3 seeds, which the
+  decision rule does not count as a win.
 
 ### Limitations identified
+
 | # | Limitation | Evidence | Severity | Addressed in |
 |---|---|---|---|---|
-| L2.1 | *TODO* | | | v0.3 |
+| L2.1 | **Capacity does not lift the approved feature set.** The headline result is capped by the data; no later AutoML version can move it | LightGBM +0.0009 and RF −0.0001 vs v0.1, 0/3 seeds each; every approved model still loses to `grade` by about 0.021 in 3/3 seeds. Confirms L1.4 | High | Module 1: sign-off of more origination fields. v0.3 and v0.4 keep reporting the approved set so that the cap stays visible |
+| L2.2 | **The random forest overfits and its search hits a bound** | Train AP 0.39 (lift 2.97× chance) against validation 0.257 (1.70×); `min_samples_leaf` chosen at 21 and 21, against a lower bound of 20, in 2 of 3 seeds on the extended set. It is also the most expensive family: 1,319–1,697 s per seed on the extended set, against 363–551 s for LightGBM | Medium | Not widened: the bound is what keeps the forest from memorising the 2012–2014 vintages, and it already overfits. Its role in v0.3 is decided by the stacking weights, not assumed |
+| L2.3 | **The search budget is not exhausted on the extended set.** LightGBM's score is a lower bound of what the family can do | Best trial at 24–29 of 30 in 4 of the 6 extended runs; only 3–15 trials within 0.001 AP of the best (23–28 for the v0.1 linear models) | Medium | Not addressed by raising the budget for one family, which would break the equal-budget rule (doc 07 §2.1). Reported as is |
+| L2.4 | **The strong models are near copies of each other**, which limits what combining them can add | Rank agreement on validation: LightGBM vs RF 0.965, LightGBM vs v0.1 logreg 0.938, RF vs logreg 0.912. The only distinct member, the v0.1 tree (0.81 vs LightGBM), is also the weakest | High for v0.3 | v0.3 measures it: an average and a stacked combination, against LightGBM alone |
+| L2.5 | **Probabilities remain too low on validation**; more capacity did not fix it | LightGBM mean predicted PD 0.140 against 0.151 observed; observed exceeds predicted by 1–2 points in deciles 3–9, while the lowest decile is over-predicted (0.040 vs 0.035). Same pattern and cause as L1.6: the default rate rose from 0.1325 (train) to 0.1512 (validation) | Medium (ranking unaffected) | Module 4 calibration (`src/evaluation/calibration.py`), fitted on a later block than training |
+| L2.6 | **The gain over `int_rate` is measured on the block that chose the model** | LightGBM was chosen as the v0.2 winner on validation, and the timing screen showed validation scores before tuning (disclosure above). Lift by month stays above `int_rate` in all six months of 2015-H1 (e.g. 2015-04: 0.2742 vs 0.2536) | High for the claim | Week 4: the 2015-H2 test block is scored once, for the final model only (doc 07 §2.4) |
+
+What L1.3 became: LightGBM now beats `int_rate` inside every grade A–G
+(A 0.0982 vs 0.0742; D 0.3237 vs 0.2784) **and** overall. It also closes the
+two slices where v0.1 trailed the rate: home ownership MORTGAGE (0.2242 vs
+0.2191) and source-verified income (0.2580 vs 0.2529). Its rank agreement with
+`int_rate` is still only 0.655: the two scores keep carrying different
+information, but `int_rate` stays a reference, never a feature or an ensemble
+member.
+
+### What we tried that did NOT work
+
+- **More capacity on the approved features** (L2.1): two families, 30 trials
+  each, no detectable gain.
+- **The random forest as the headline non-linear model**: better than v0.1, but
+  not better than `int_rate` by the decision rule, and three times slower than
+  LightGBM (L2.2).
 
 ---
 
@@ -157,7 +224,10 @@ Covers *Step 3.5 — "Combine several algorithms for ensemble learning decision
 making"*.
 
 ### Limitation of v0.2 that motivated this version
-*TODO*
+L2.4: the strong models are near copies of each other (rank agreement
+0.91–0.965), so whether combining them helps is an open question that only a
+measured ensemble answers. L2.2 decides nothing in advance: the random forest
+enters as a member and the stacking weights show whether it earns its place.
 
 ### Ensemble design
 | Field | Value |
@@ -213,7 +283,7 @@ Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 |---|---|---|---|---|
 | Baseline | logreg C = 1, approved features (week 2) | AP 0.2095 [0.2055, 0.2139] | — | reference |
 | v0.1 | tuned logreg / tree / linear SVM, 30 TPE trials | approved 0.2096; extended 0.2512 | approved +0.0000 [−0.0001, +0.0001]; extended +0.0416 [+0.0378, +0.0456] | no gain on approved; extended beats grade (3/3), ties int_rate |
-| v0.2 | | | | |
+| v0.2 | random forest and LightGBM, same budget | approved 0.2103; extended 0.2629 (LightGBM) | approved +0.0007 (0/3 vs v0.1); extended +0.0533 [+0.0492, +0.0574] | no gain on approved; extended LightGBM beats v0.1, grade and int_rate (3/3 each) |
 | v0.3 | | | | |
 | v0.4 | | | | |
 
