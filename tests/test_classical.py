@@ -113,3 +113,36 @@ def test_run_automl_with_the_real_families(frame):
     )
     assert set(res) == set(V0_1_MODELS)
     assert all(r["n_trials"] == 2 for r in res.values())
+
+
+# --- v0.2 families ------------------------------------------------------------
+from src.models.classical import V0_2_MODELS  # noqa: E402
+
+
+@pytest.mark.parametrize("name", V0_2_MODELS)
+def test_v0_2_families_fit_and_space_matches(frame, name):
+    df, y = frame
+    space = default_search_space(name)
+    assert 1 <= len(space) <= 5                      # capacity knobs only
+    params = {k: (v[1][0] if v[0] == "cat" else v[1]) for k, v in space.items()}
+    model = build_model(name, NUM, CAT, **params).fit(df, y)
+    p = model.predict_proba(df)[:, 1]
+    assert ((p >= 0) & (p <= 1)).all()
+    assert "scaler" not in build_model(name, NUM, CAT).named_steps["preprocessor"].transformers[0][1].named_steps
+
+
+@pytest.mark.parametrize("name", V0_2_MODELS)
+def test_v0_2_seed_is_deterministic_and_matters(frame, name):
+    """Same seed, same probabilities; another seed, other probabilities (doc 10 L1.5).
+
+    "Same" is to 1e-12, not bitwise: the random forest averages its trees in
+    parallel threads, so the summation order, and the last bit, varies between
+    calls (measured: 6e-17). The trees themselves are identical.
+    """
+    df, y = frame
+
+    def fit(seed):
+        return build_model(name, NUM, CAT, seed=seed).fit(df, y).predict_proba(df)[:, 1]
+
+    assert np.allclose(fit(0), fit(0), rtol=0, atol=1e-12)
+    assert np.abs(fit(0) - fit(1)).max() > 1e-6

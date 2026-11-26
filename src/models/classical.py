@@ -25,6 +25,16 @@ Choices shared by every family, and why:
   - Kernel SVM is NOT included: it scales quadratically or worse in the number
     of rows, which is infeasible on 306,462 training loans. The linear SVM is
     the SVM that fits in the budget.
+
+v0.2 families, and why these two (docs/10 L1.1, L1.2):
+  - random_forest: bagging of deep trees. It keeps the non-linearity of a tree
+    and averages away the variance that made the single v0.1 tree lose.
+  - lightgbm: gradient boosting. It adds trees that correct the errors of the
+    previous ones, so it can model the interactions a linear model cannot.
+  XGBoost and sklearn's HistGradientBoosting were timed and not kept: they are
+  the same boosting mechanism (a second one would be as redundant as the linear
+  SVM next to logreg, Spearman 0.995), and LightGBM was the fastest of the three
+  (1.8 s per fit on the extended training block, against 5.7 s and 7.5 s).
 """
 
 from __future__ import annotations
@@ -32,6 +42,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
@@ -42,6 +53,8 @@ from src.features.preprocessing import build_preprocessor
 
 # Families of AutoML v0.1, in the order they are reported.
 V0_1_MODELS = ["logreg", "decision_tree", "linear_svm"]
+# Families of AutoML v0.2.
+V0_2_MODELS = ["random_forest", "lightgbm"]
 
 
 class DropCorrelatedColumns(BaseEstimator, TransformerMixin):
@@ -118,11 +131,48 @@ def _linear_svm(random_state: int, C: float = 1.0):
     return CalibratedClassifierCV(svm, method="sigmoid", cv=3, ensemble=False)
 
 
+def _random_forest(random_state: int, max_features: float = 0.3, min_samples_leaf: int = 200,
+                   max_samples: float = 0.3):
+    # 300 trees, fixed: more trees never hurt the ranking, they only cost time,
+    # so the number of trees is not a hyperparameter to search. Each tree sees a
+    # bootstrap sample of `max_samples` of the rows; the seed drives it, so the
+    # three seeds now vary the model (docs/10 L1.5). n_jobs=-1: trees are built
+    # in parallel. The trees do not depend on the thread count; the averaged
+    # probability can differ in the last bit (6e-17) between calls, because
+    # threads add the trees in varying order.
+    return RandomForestClassifier(
+        n_estimators=300, max_features=max_features, min_samples_leaf=min_samples_leaf,
+        max_samples=max_samples, bootstrap=True, class_weight=None,
+        n_jobs=-1, random_state=random_state,
+    )
+
+
+def _lightgbm(random_state: int, learning_rate: float = 0.05, n_estimators: int = 300,
+              num_leaves: int = 31, min_child_samples: int = 200, colsample_bytree: float = 0.8):
+    # Imported here so that v0.1 does not need lightgbm installed.
+    from lightgbm import LGBMClassifier
+
+    # Row subsampling (80 % per tree, fixed) is what the seed drives.
+    # No early stopping: it would need a third, inner temporal split of each
+    # fold; the number of trees is searched instead, with the learning rate.
+    # deterministic + force_row_wise: same result for the same seed and thread
+    # count, which the reproducibility criterion requires.
+    return LGBMClassifier(
+        learning_rate=learning_rate, n_estimators=n_estimators, num_leaves=num_leaves,
+        min_child_samples=min_child_samples, colsample_bytree=colsample_bytree,
+        subsample=0.8, subsample_freq=1, class_weight=None,
+        deterministic=True, force_row_wise=True, n_jobs=-1, verbose=-1,
+        random_state=random_state,
+    )
+
+
 _FAMILIES = {
     # name: (constructor, needs scaling?)
     "logreg": (_logreg, True),           # L1/L2 penalties are not scale-invariant
     "decision_tree": (_decision_tree, False),  # splits are invariant to scaling
     "linear_svm": (_linear_svm, True),   # the margin depends on feature scale
+    "random_forest": (_random_forest, False),  # tree-based: scale-invariant
+    "lightgbm": (_lightgbm, False),            # tree-based: scale-invariant
 }
 
 # Every family receives the same 30 trials; what differs is how many knobs it
@@ -141,6 +191,21 @@ _SPACES = {
     },
     "linear_svm": {
         "C": ("float", 1e-4, 1e2, "log"),
+    },
+    # v0.2: the same 30 trials, over more knobs. The tree ensembles have more
+    # capacity settings than a linear model; they get the knobs that control it,
+    # no others.
+    "random_forest": {
+        "max_features": ("float", 0.1, 0.8),
+        "min_samples_leaf": ("int", 20, 2_000, "log"),
+        "max_samples": ("float", 0.1, 0.5),
+    },
+    "lightgbm": {
+        "learning_rate": ("float", 0.01, 0.2, "log"),
+        "n_estimators": ("int", 100, 1_000, "log"),
+        "num_leaves": ("int", 8, 256, "log"),
+        "min_child_samples": ("int", 20, 2_000, "log"),
+        "colsample_bytree": ("float", 0.4, 1.0),
     },
 }
 
