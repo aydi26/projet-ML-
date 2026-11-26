@@ -1,0 +1,21 @@
+run_id: v0_1__linear_svm-approved__seed44__20261126
+git:
+  commit: 7d906096b9a55dcd13c3d1e940dae975af83a11c
+  dirty: true
+version: v0_1
+model: linear_svm
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 44
+n_trials: 30
+n_folds: 4
+metric: pr_auc
+best_params:
+  C: 0.0065816546398208085

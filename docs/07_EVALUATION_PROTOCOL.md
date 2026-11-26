@@ -173,25 +173,31 @@ Reproduce a version: `python scripts/run_automl.py --version v0_1 --trials 30`.
 |---|---|---|---|
 | Train vs validation gap | overfitting / underfitting | table (`train_pr_auc` beside `valid_pr_auc`, with lift over chance) | ✅ produced by every run |
 | Fold scores and spread | stability across vintages | table (`cv_folds`, `cv_std`) | ✅ produced by every run |
-| Search trace | was the budget exhausted, does the optimum sit on a bound? | the 30 trials in each result file | ✅ recorded; to be read in doc 10 |
+| Search trace | was the budget exhausted, does the optimum sit on a bound? | the 30 trials in each result file | ✅ read for v0.1 (`scripts/analyse_version.py`): 23–28 of 30 trials within 0.001 of the best for the linear families, doc 10 L1.1 |
 | Learning curve | is more data the bottleneck? | figure | ☐ not yet produced |
-| Validation curve | is capacity the bottleneck? | figure | ☐ not yet — the tree's `max_depth` trials give a first view |
-| Reliability diagram | calibration | figure | ☐ not yet for v0.1 (Brier and ECE are computed) |
+| Validation curve | is capacity the bottleneck? | figure | ☐ no figure yet; the tree's trials (depths 11–20, leaves 400–1,050) are read in doc 10 L1.2 |
+| Reliability diagram | calibration | figure | ◐ v0.1: decile reliability table (doc 10 L1.6), no figure yet |
 | Confusion matrix at a threshold | operating point | table | ✗ not produced: no defensible threshold (section 1.1) |
-| Per-slice performance | failure modes | table | ☐ not yet produced |
-| Error analysis | what is systematically missed | prose | ☐ after v0.1 results |
+| Per-slice performance | failure modes | table | ✅ v0.1: by issue month, lender grade, verification status, home ownership (`scripts/analyse_version.py`) |
+| Error analysis | what is systematically missed | prose | ✅ v0.1: doc 10 L1.1–L1.7 |
 
 ---
 
 ## 5. Failure-mode analysis
 
-*To be filled from the v0.1 results (and each later version): for each model,
-which slices it fails on, and whether the failure is shared by every model (a
-data or problem limitation) or specific to one (a model limitation).*
+For each version, the slices it fails on, and whether the failure is shared by
+every model (a data or problem limitation) or specific to one (a model
+limitation). AP on the validation block, seed 42; "LC rate" is the lender's
+`int_rate`, a reference only. Produced by `scripts/analyse_version.py`.
 
-| Slice | Baseline | v0.1 | v0.2 | v0.3 | v0.4 | Reading |
-|---|---|---|---|---|---|---|
-| *pending* | | | | | | |
+| Slice | Baseline (approved) | v0.1 logreg (extended) | LC rate | v0.2 | v0.3 | v0.4 | Reading |
+|---|---|---|---|---|---|---|---|
+| Grade A (n = 30,625, prev. 0.058) | 0.0813 | 0.0945 | 0.0742 | | | | Within every grade A–F the model ranks better than the rate: its weakness is between grades, not inside them (doc 10 L1.3) |
+| Grade C (n = 33,681, prev. 0.190) | 0.2110 | 0.2419 | 0.2053 | | | | idem |
+| Grades E–F (n = 5,254) | 0.3217 / 0.4032 | 0.3581 / 0.4735 | 0.3396 / 0.4362 | | | | The tree is best here (0.375 / 0.481): possible non-linearity in the high-risk tail, small samples |
+| Home ownership MORTGAGE (n = 54,263) | 0.1689 | 0.2131 | 0.2191 | | | | Largest gap to the rate; shared by every v0.1 model |
+| Source-verified income (n = 49,542) | 0.2131 | 0.2469 | 0.2529 | | | | Second-largest gap to the rate |
+| Issue month 2015-01 to 2015-06 | 0.198–0.221 | 0.237–0.260 | 0.236–0.259 | | | | No month fails: no drift visible within six months |
 
 ---
 
@@ -226,3 +232,4 @@ here, and are raised with Module 2 rather than silently overridden:
 | Date | Change | Reason |
 |---|---|---|
 | 2026-11-26 | Protocol written; first full v0.1 run executing, no result read | — |
+| 2026-11-26 | Sections 4 and 5 filled from the v0.1 results; sections 1–3 unchanged | v0.1 run completed |
