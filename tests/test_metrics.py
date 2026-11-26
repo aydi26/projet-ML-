@@ -118,6 +118,27 @@ def test_compare_orients_lower_is_better_metrics(imbalanced):
     assert out["difference"] > 0, "the better-calibrated model must score positive"
 
 
+@pytest.mark.parametrize("ties", [False, True])
+def test_fast_resampled_ap_equals_sklearn(ties):
+    """The presorted weighted AP must equal sklearn's AP on the same resample.
+
+    `ties=True` mimics the lender's grade: seven distinct scores, so almost every
+    row is tied, and some tie groups are absent from a given resample.
+    """
+    from sklearn.metrics import average_precision_score
+
+    from src.evaluation.metrics import _resampler
+
+    rng = np.random.default_rng(3)
+    n = 5_000
+    y = (rng.random(n) < 0.15).astype(int)
+    p = rng.integers(0, 7, n) / 6 if ties else np.clip(rng.random(n) * 0.6 + y * 0.2, 0, 1)
+    fast = _resampler("pr_auc", y, p)
+    for _ in range(25):
+        idx = rng.integers(0, n, n)
+        assert fast(idx) == pytest.approx(average_precision_score(y[idx], p[idx]), abs=1e-12)
+
+
 def test_comparison_table_ranks_by_pr_auc(imbalanced):
     y, p = imbalanced
     table = comparison_table(
