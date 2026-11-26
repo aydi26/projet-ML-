@@ -48,7 +48,11 @@ def _git_state() -> dict[str, Any]:
     """Commit hash and whether the working tree had uncommitted changes.
 
     A result produced from uncommitted code cannot be tied to a commit, so the
-    `dirty` flag is recorded rather than hidden.
+    `dirty` flag is recorded rather than hidden. Untracked files are ignored:
+    here they are run artefacts, and counting them flagged every v0.1 config
+    after the first as dirty, because the earlier configs were still untracked.
+    The cost: a new source file that is not yet committed goes unnoticed, so
+    commit the code before a run.
     """
     def git(*args: str) -> str:
         return subprocess.run(
@@ -56,7 +60,7 @@ def _git_state() -> dict[str, Any]:
         ).stdout.strip()
 
     try:
-        return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+        return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no"))}
     except (OSError, subprocess.CalledProcessError):
         return {"commit": None, "dirty": None}
 
