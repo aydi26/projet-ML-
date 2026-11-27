@@ -1,0 +1,45 @@
+run_id: v0_4__ft_transformer-extended__seed42__20261127
+git:
+  commit: 1a9fb0e96176431e38cb0f1b5f1c466522da03a9
+  dirty: false
+version: v0_4
+model: ft_transformer
+feature_set: extended
+numeric:
+- annual_inc
+- fico_range_low
+- dti
+- revol_util
+- revol_bal
+- open_acc
+- total_acc
+- inq_last_6mths
+- delinq_2yrs
+- pub_rec
+- pub_rec_bankruptcies
+- mort_acc
+- acc_open_past_24mths
+- tot_cur_bal
+- loan_amnt
+- emp_length_num
+- credit_history_months
+- loan_to_income
+categorical:
+- home_ownership
+- purpose
+- verification_status
+seed: 42
+n_trials: 30
+n_folds: 1
+metric: pr_auc
+best_params:
+  d_token: 64
+  n_blocks: 1
+  ffn_factor: 1.8427760766826973
+  attention_dropout: 0.0765564612695617
+  ffn_dropout: 0.10007367967471273
+  residual_dropout: 0.1673291976555079
+  learning_rate: 0.004900839643896438
+  weight_decay: 0.00037384208277626223
+  batch_size: 512
+  n_heads: 4

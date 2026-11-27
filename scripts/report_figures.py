@@ -111,70 +111,125 @@ def collect_validation(feature_set: str) -> pd.DataFrame:
 
 
 def figure_model_comparison(table: pd.DataFrame, feature_set: str) -> Path:
-    """Every version against the two references and the chance floor."""
+    """Every version against the two references and the chance floor.
+
+    A dot plot, not bars, and the choice is forced by the data. The versions sit
+    between 0.21 and 0.26, so on the zero-based axis a bar chart requires they
+    are visually indistinguishable -- and the 0.01 between them is the entire
+    question. Truncating a bar axis would make the differences visible by
+    overstating them, which is the one thing a bar chart may never do, because a
+    bar encodes its value as a *length* from zero. A dot encodes position only,
+    so a zoomed axis is honest for it. The chance floor moves to the subtitle
+    rather than being drawn, since including it would re-flatten the scale.
+    """
     _style()
-    order = ["baseline", "v0_1", "v0_2", "v0_3", "v0_4", "lc_grade", "lc_int_rate"]
-    table = table.set_index("version").reindex([v for v in order if v in set(table["version"])])
-    colours = [ORANGE if v.startswith("lc_") else BLUE for v in table.index]
+    order = ["baseline", "v0_1", "v0_2", "v0_3", "v0_4"]
+    present = set(table["version"])
+    indexed = table.set_index("version")
+    models = indexed.reindex([v for v in order if v in present])
+    chance = float(indexed["chance"].iloc[0])
 
-    fig, ax = plt.subplots(figsize=(7.2, 3.6))
-    x = np.arange(len(table))
-    ax.bar(x, table["ap"], color=colours, width=0.68, linewidth=0)
-    spread = table[["low", "high"]].notna().all(axis=1)
-    if spread.any():
-        ax.errorbar(
-            x[spread.to_numpy()], table.loc[spread, "ap"],
-            yerr=[(table.loc[spread, "ap"] - table.loc[spread, "low"]).clip(lower=0),
-                  (table.loc[spread, "high"] - table.loc[spread, "ap"]).clip(lower=0)],
-            fmt="none", ecolor=INK2, elinewidth=1.2, capsize=3,
-        )
-    chance = float(table["chance"].iloc[0])
-    ax.axhline(chance, color=BASE, lw=1, ls=(0, (4, 3)))
-    ax.annotate(f"chance {chance:.3f}", (-0.52, chance), xytext=(0, 5),
-                textcoords="offset points", ha="left", color=MUTED, fontsize=8)
-    for i, value in enumerate(table["ap"]):
-        ax.annotate(f"{value:.4f}", (i, value), xytext=(0, 4), textcoords="offset points",
-                    ha="center", color=INK2, fontsize=8.5)
+    fig, ax = plt.subplots(figsize=(7.2, 3.5))
+    y = np.arange(len(models))[::-1]  # first version at the top
 
-    ax.set_xlim(-0.6, len(table) - 0.4)
-    ax.set_xticks(x)
-    ax.set_xticklabels([LABEL.get(v, v) for v in table.index], fontsize=8.5)
-    ax.tick_params(axis="x", length=0, pad=6)
-    ax.set_ylabel("average precision (validation)")
-    ax.set_ylim(0, float(table["ap"].max()) * 1.22)
-    ax.set_title(f"Every version against the lender's own assessment — {feature_set} features")
-    ax.yaxis.grid(True)
+    # The lender's two assessments are the bar to clear, so they are the
+    # reference lines the models are read against, not two more dots.
+    # Labelled horizontally above the top row: rotated labels sat on the dots,
+    # and int_rate at 0.2517 runs straight through v0.1 and v0.4 at 0.2512.
+    short = {"lc_grade": "grade", "lc_int_rate": "interest rate"}
+    for name, style in (("lc_grade", (0, (5, 3))), ("lc_int_rate", (0, (1.5, 2)))):
+        if name not in present:
+            continue
+        value = float(indexed.loc[name, "ap"])
+        ax.axvline(value, color=ORANGE, lw=1.3, ls=style, zorder=1)
+        ax.annotate(f"Lending Club {short[name]}\n{value:.4f}",
+                    (value, len(models) - 0.42), ha="center", va="bottom",
+                    color=ORANGE, fontsize=8, linespacing=1.3,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1.4))
+
+    spread = models[["low", "high"]].notna().all(axis=1).to_numpy()
+    ax.errorbar(models["ap"][spread], y[spread],
+                xerr=[(models["ap"] - models["low"]).clip(lower=0)[spread],
+                      (models["high"] - models["ap"]).clip(lower=0)[spread]],
+                fmt="none", ecolor=BASE, elinewidth=1.4, capsize=3, zorder=2)
+    ax.scatter(models["ap"], y, s=74, color=BLUE, zorder=3,
+               edgecolor=SURFACE, linewidth=2)
+    for value, row in zip(models["ap"], y):
+        ax.annotate(f"{value:.4f}", (value, row), xytext=(0, 11),
+                    textcoords="offset points", ha="center", color=INK2, fontsize=8.5,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1.4))
+
+    ax.set_yticks(y)
+    ax.set_yticklabels([LABEL.get(v, v).replace("\n", " ") for v in models.index], fontsize=9)
+    ax.tick_params(axis="y", length=0, pad=6)
+    ax.set_ylim(-0.7, len(models) + 0.35)
+    ax.set_xlabel("average precision (validation)")
+    ax.xaxis.grid(True)
     ax.set_axisbelow(True)
+    ax.spines["left"].set_visible(False)
+    ax.set_title(f"Every version against the lender's own assessment — {feature_set} features",
+                 pad=30)
+    ax.text(0, 1.015, f"whiskers span the three seeds · chance level {chance:.4f} is below the axis",
+            transform=ax.transAxes, ha="left", va="bottom", color=MUTED, fontsize=8.2)
     return save_figure(fig, f"w4_fig01_model_comparison_{feature_set}", dpi=200)
 
 
 def figure_slices(predictions: dict[str, np.ndarray], frame: pd.DataFrame, feature_set: str) -> Path:
-    """Where each model wins and loses: by vintage month and by lender grade."""
+    """Where each model wins and loses: by vintage month and by lender grade.
+
+    Plotted as **lift over each slice's own chance level**, not as raw average
+    precision, because the slices have wildly different prevalence and raw AP is
+    therefore not comparable between them. Grade A defaults at 5.8 % and grade F
+    at 41.6 %, so raw AP climbs from 0.098 to 0.506 across the grades and the
+    panel appears to say the models do far better on bad grades. In lift the
+    ordering inverts: 1.70x on grade A against 1.17x on grade E. The models are
+    at their *best* on the safest borrowers. This is the same prevalence trap
+    that made LightGBM look like it improved out of time (`docs/10` L1.2), in a
+    second place.
+
+    Slices the diagnostic marks unreliable are drawn hollow and annotated rather
+    than hidden: grade G is 95 loans and 33 defaults, and its apparent peak is
+    noise that a line through it would present as a finding.
+    """
     from src.evaluation.diagnostics import slice_performance
 
     _style()
     y = frame["target"].to_numpy()
-    fig, (ax_month, ax_grade) = plt.subplots(2, 1, figsize=(7.2, 5.0),
-                                             gridspec_kw={"hspace": 0.42})
+    fig, (ax_month, ax_grade) = plt.subplots(2, 1, figsize=(7.2, 5.4),
+                                             gridspec_kw={"hspace": 0.52})
     months = frame["issue_d"].dt.to_period("M").astype(str)
     grades = frame["grade"].astype(str)
 
+    unreliable: dict[str, int] = {}
     for (name, p), colour in zip(predictions.items(), (BLUE, ORANGE, AQUA, MUTED)):
-        by_month = slice_performance(y, p, months, min_size=200)
-        ax_month.plot(by_month["slice"], by_month["pr_auc"], "o-", color=colour,
-                      ms=4, label=LABEL.get(name, name).replace("\n", " "))
-        by_grade = slice_performance(y, p, grades, min_size=200)
-        ax_grade.plot(by_grade["slice"], by_grade["pr_auc"], "o-", color=colour, ms=4)
+        for ax, keys, label in ((ax_month, months, True), (ax_grade, grades, False)):
+            sliced = slice_performance(y, p, keys, min_size=200)
+            lift = sliced["pr_auc"] / sliced["pr_auc_chance"]
+            ax.plot(sliced["slice"], lift, "-", color=colour, lw=1.8,
+                    label=LABEL.get(name, name).replace("\n", " ") if label else None)
+            solid = sliced["reliable"].to_numpy(dtype=bool)
+            ax.plot(sliced["slice"][solid], lift[solid], "o", color=colour, ms=4.5)
+            ax.plot(sliced["slice"][~solid], lift[~solid], "o", ms=5.5,
+                    markerfacecolor=SURFACE, markeredgecolor=colour, markeredgewidth=1.4)
+            for key, n_pos, ok in zip(sliced["slice"], sliced["n_positive"], solid):
+                if not ok:
+                    unreliable[str(key)] = int(n_pos)
 
-    ax_month.set_title("Average precision by origination month")
-    ax_month.set_ylabel("average precision")
-    ax_month.legend(ncol=len(predictions), loc="upper left", bbox_to_anchor=(0, 1.32))
-    ax_grade.set_title("Average precision within each Lending Club grade")
-    ax_grade.set_ylabel("average precision")
-    ax_grade.set_xlabel("grade assigned at origination")
     for ax in (ax_month, ax_grade):
+        ax.axhline(1.0, color=BASE, lw=1, ls=(0, (4, 3)))
+        ax.set_ylabel("lift over the slice's\nown chance level")
         ax.yaxis.grid(True)
         ax.set_axisbelow(True)
+
+    ax_month.set_title("Ranking power by origination month")
+    ax_month.legend(ncol=len(predictions), loc="upper left", bbox_to_anchor=(0, 1.34))
+    ax_grade.set_title("Ranking power within each Lending Club grade")
+    ax_grade.set_xlabel("grade assigned at origination")
+    if unreliable:
+        note = "hollow = below the reliability floor: " + ", ".join(
+            f"{k} ({v} defaults)" for k, v in sorted(unreliable.items()))
+        ax_grade.annotate(note, (0, -0.42), xycoords="axes fraction",
+                          color=MUTED, fontsize=8)
     return save_figure(fig, f"w4_fig03_slices_{feature_set}", dpi=200)
 
 

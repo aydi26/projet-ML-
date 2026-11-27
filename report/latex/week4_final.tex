@@ -169,6 +169,16 @@ that test; only the interval on the difference is, and that is what
         v0.1 model --- because it is Lending Club's whole scorecard compressed
         into one number. A project that compared only against the chance floor
         would have declared victory in week 2.
+  \item \textbf{The models add most where the lender sees least risk.} Measured
+        as lift over each slice's own chance level, ranking power falls
+        monotonically from grade A (1.70$\times$) to grade E (1.17$\times$).
+        Raw average precision says the opposite --- it climbs from 0.098 to
+        0.506 across the grades --- but only because grade A defaults at
+        5.8\,\% and grade F at 41.6\,\%, so the two are not comparable. The
+        commercially useful reading is the corrected one: the model's
+        contribution is concentrated in the population the lender has already
+        priced as safe, which is where a missed default is least expected and
+        least compensated.
 \end{enumerate}
 
 % ============================================================================
