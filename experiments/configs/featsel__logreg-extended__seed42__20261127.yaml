@@ -1,0 +1,57 @@
+run_id: featsel__logreg-extended__seed42__20261127
+git:
+  commit: df08ef9daa3e9c83070dbb2652a09ee7c161fde8
+  dirty: true
+version: featsel
+model: logreg
+feature_set: extended
+numeric:
+- annual_inc
+- fico_range_low
+- dti
+- revol_util
+- revol_bal
+- open_acc
+- total_acc
+- inq_last_6mths
+- delinq_2yrs
+- pub_rec
+- pub_rec_bankruptcies
+- mort_acc
+- acc_open_past_24mths
+- tot_cur_bal
+- loan_amnt
+- emp_length_num
+- credit_history_months
+- loan_to_income
+categorical:
+- home_ownership
+- purpose
+- verification_status
+seed: 42
+C: 0.012053282859112415
+configurations:
+- method: embedded
+  setting: C=0.1
+- method: none
+  setting: all columns
+- method: filter
+  setting: k=30
+- method: embedded
+  setting: C=0.01
+- method: filter
+  setting: k=20
+- method: wrapper
+  setting: k=20
+- method: filter
+  setting: k=10
+- method: embedded
+  setting: C=0.001
+- method: filter
+  setting: k=5
+- method: wrapper
+  setting: k=10
+n_folds: 4
+metric: pr_auc
+compared_to: v0_1__logreg-extended__seed42__20261126
+best: embedded C=0.1
