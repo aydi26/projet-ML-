@@ -105,8 +105,10 @@ The criteria below were fixed in the project charter
 (\texttt{docs/00\_PROJECT\_CHARTER.md}, \S2.4) before any model was fitted.
 \begin{itemize}[leftmargin=*]
   \item \textbf{Predictive.} On the frozen test set, report average precision
-  with an uncertainty interval and compare it with the positive-rate reference
-  (15.92\,\%) and with the agreed baseline. An improvement is claimed only under
+  with an uncertainty interval and compare it with its chance level, the test
+  block's own positive rate (14.70\,\%), and with the agreed baseline. (The
+  charter quoted 15.92\,\%, the rate of the whole resolved cohort, before the
+  2012--2015 modelling window was fixed.) An improvement is claimed only under
   the decision rule frozen in the learning and testing plan before test
   scoring.
   \item \textbf{Methodological.} Use only reviewed origination-time features;
@@ -247,8 +249,16 @@ as an integer in some chunks and as a string in others
 (\texttt{AI\_AUDIT.md}, A-1). The full file contains no duplicated IDs;
 exact duplicate rows were not tested.
 
-\paragraph{Cohort and label.} Three filters define the modelling population
-(Table~\ref{tab:cohort}). The label is $y=1$ for \texttt{Charged Off} or
+\paragraph{Cohort and label.} Four filters define the modelling population
+(Table~\ref{tab:cohort}):
+\begin{itemize}[leftmargin=*]
+  \item The first three give the \emph{resolved cohort} of 1{,}004{,}500
+  loans, on which the exploratory analysis below is run.
+  \item The fourth keeps the vintages 2012--2015, the last ones that had
+  all reached their 36-month term by the snapshot. It gives the
+  \textbf{589{,}249 loans (14.03\,\% defaults)} on which every model is
+  trained, validated and tested (Section~\ref{sec:splitting}).
+\end{itemize} The label is $y=1$ for \texttt{Charged Off} or
 \texttt{Default} and $y=0$ for \texttt{Fully Paid}. Loans that are still
 current or late have no final outcome; they are \emph{excluded}, not labelled
 negative. \texttt{Default} occurs only 40 times, so the positive class is
@@ -265,6 +275,7 @@ almost entirely charge-offs.
     Term is 36 months & 1{,}609{,}754 & 650{,}947 & no conclusions on 60-month loans \\
     Individual application & 1{,}539{,}983 & 69{,}771 & joint applications excluded \\
     Terminal status & 1{,}004{,}500 & 535{,}483 & unresolved loans excluded (censoring) \\
+    Issued 2012-01 to 2015-12 & 589{,}249 & 415{,}251 & matured vintages only; modelling window \\
     \bottomrule
   \end{tabular}
   \caption{Cohort construction. Each filter is applied to the output of the
@@ -352,12 +363,14 @@ this (\texttt{tests/test\_preprocessing.py}).
 \end{figure}
 
 \subsubsection{Imbalanced data}
-The cohort has 159{,}871 positives and 844{,}629 negatives, a positive rate of
-15.92\,\% and a ratio of 5.28:1. A classifier that always predicts
+The resolved cohort has 159{,}871 positives and 844{,}629 negatives, a positive
+rate of 15.92\,\% and a ratio of 5.28:1; the 2012--2015 modelling window has
+14.03\,\%. On that window, a classifier that always predicts
 \emph{fully paid} reaches 85.97\,\% accuracy while detecting no default, so
 accuracy is not used as a selection metric. The chance level of the primary
-metric, average precision, equals the positive rate (0.159), and every model is
-compared against that reference. The imbalance is moderate, not extreme, so we
+metric, average precision, equals the positive rate of the block being scored
+(0.1512 on validation, 0.1470 on test), and every model is compared against
+that reference. The imbalance is moderate, not extreme, so we
 keep the original class distribution and do not resample during
 preprocessing. Class weighting was not applied in any family and no
 decision threshold was selected (Section~\ref{sec:metrics}). Over- or
@@ -398,8 +411,8 @@ fitted inside the training-fold pipeline and selected on validation data.
 Section~\ref{sec:data} shows that default rates vary by vintage and that
 filtering to resolved terminal outcomes can censor recent vintages. A random
 split would mix time regimes and place later vintages in training, so we use
-the pre-registered out-of-time split on \texttt{issue\_d}: train through
-2014-12-31, validation from 2015-01-01 through 2015-06-30, and the reserved
+the pre-registered out-of-time split on \texttt{issue\_d}: train from
+2012-01-01 through 2014-12-31, validation from 2015-01-01 through 2015-06-30, and the reserved
 test block from 2015-07-01 through 2015-12-31. The four rolling-origin folds
 remain inside the training block. This follows decision D-5 in
 \texttt{docs/MEETING\_LOG.md}.
@@ -536,6 +549,51 @@ The grid confirms the TPE search and changes nothing:
   \item \textbf{Cost.} 25\,s and 108\,s for the two logistic grids, 115\,s
   and 554\,s for the two tree grids.
 \end{itemize}
+
+\textbf{Feature selection.} The feature sets are chosen by domain review: the
+point-in-time allowlist (approved set) and a sensitivity set of 21
+origination-time fields (extended set). Inside the pipeline, the only fitted
+selection step is \texttt{DropCorrelatedColumns}, a redundancy filter. A
+data-driven selection was run as a check on the extended set
+(\texttt{scripts/run\_feature\_selection.py}, seed 42). It uses the v0.1
+logistic regression with the $C$ its search chose, and adds one representative
+of each family of methods:
+\begin{itemize}[leftmargin=*]
+  \item a \emph{filter}: the $k$ encoded columns with the highest ANOVA
+  $F$-score, $k \in \{5, 10, 20, 30\}$;
+  \item a \emph{wrapper}: recursive feature elimination down to 10 or 20
+  columns;
+  \item an \emph{embedded} method: the columns an $\ell_1$-penalised logistic
+  regression keeps, $C \in \{0.001, 0.01, 0.1\}$.
+\end{itemize}
+Each selector sits inside the pipeline, so it is refitted on every fold's
+training rows. Selecting once on all the training rows would let each fold's
+validation rows choose the columns; a test checks that the selector only ever
+sees training rows.
+% Source: experiments/results/featsel__summary__20261127.csv and
+% featsel__logreg-extended__seed42__20261127.json.
+Result: \textbf{no selection method improves on keeping every column.}
+Without selection, 44 encoded columns reach the classifier, with fold AP
+0.2199; this reproduces the recorded v0.1 run exactly.
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Embedded.} The best configuration on the folds is the
+  $\ell_1$ selector at $C = 0.1$. It drops 10 columns, mostly rare housing and
+  purpose categories, for a fold AP of 0.2199. On validation it differs from
+  no selection by $-0.00005$ $[-0.00013, +0.00004]$: no detectable
+  difference.
+  \item \textbf{Filter.} The score falls as $k$ shrinks: 0.2193 at 30
+  columns, 0.2186 at 20, 0.2103 at 10 and 0.2031 at 5.
+  \item \textbf{Wrapper.} RFE does worst: 0.2119 at 20 columns and 0.1765 at
+  10. It ranks columns by the size of their coefficient, and the numeric
+  columns are standardised while the 0/1 category indicators are not, so the
+  ranking is not on one scale. At 20 columns it drops 17 numeric fields,
+  among them \texttt{dti} and \texttt{annual\_inc}, and keeps category
+  indicators.
+\end{itemize}
+The signal is spread across many fields: no small subset of the extended
+set keeps it, and the $\ell_2$ penalty already handles the redundant
+columns. This agrees with the conclusion that more information, not fewer
+or more cleverly chosen columns, is what would move the score.
 
 \begin{table}[htbp]
   \centering
