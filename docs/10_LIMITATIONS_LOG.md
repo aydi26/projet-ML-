@@ -309,7 +309,27 @@ v0.2 LightGBM 0.0112.
 
 ## Version 0.4 — Out-of-course algorithm
 
-**Released:** *TODO* **Owner:** M4
+**Released:** 2026-11-27   **Owner:** M4 (A)
+**Configs:** `experiments/configs/v0_4__ft_transformer-extended__seed<42|43|44>__20261127.yaml`
+and `v0_4__ft_transformer-approved__seed42__20261127.yaml` (4 runs, clean tree
+on all four).
+
+**On the four runs recording three different commits** (`1a9fb0e` for extended
+seeds 42–43, `68f3007` for seed 44, `cb214a6` for approved): the tree was clean
+each time, and the modelling code is byte-identical across all of them —
+`git diff 1a9fb0e cb214a6 -- src/` is empty. The intervening commits touch
+documentation, governance, `.gitignore` and recorded results only. The runs are
+comparable; the commit field moved because the write-up was committed between
+refits, which is a workflow habit worth avoiding rather than a defect in the
+numbers.
+
+**Reproduce:** `python scripts/run_automl.py --version v0_4 --trials 30
+--seeds 42 43 44 --feature-sets extended --date 20261127`, then the same with
+`--seeds 42 --feature-sets approved`. Needs the recorded v0.1–v0.3 runs for the
+reference comparisons. Expect roughly 50 min for the search and 8–25 min per
+refit on 4 CPU threads. All validation numbers below are on the 2015-H1 block
+(120,790 loans, chance AP 0.1512); test-block figures are marked as such and
+come from the single scoring in `experiments/results/final_test__20261127.json`.
 
 Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 `docs/11_ALGORITHM_CARD_DL.md`.

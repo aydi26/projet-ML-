@@ -233,14 +233,102 @@ def figure_slices(predictions: dict[str, np.ndarray], frame: pd.DataFrame, featu
     return save_figure(fig, f"w4_fig03_slices_{feature_set}", dpi=200)
 
 
+def figure_algorithm_diagram() -> Path:
+    """The v0.4 architecture as implemented, for `docs/11` §3.3.
+
+    Drawn from `src/models/deep.py` rather than from the paper's figure, so it
+    shows the three places A-4 corrected: ReGLU in the feed-forward block, the
+    first block omitting the attention normalisation, and the [CLS] head. A
+    diagram that matched the paper but not the code would reintroduce exactly
+    the defect A-4 recorded.
+    """
+    _style()
+    fig, ax = plt.subplots(figsize=(7.0, 7.6))
+    ax.set_xlim(0, 10)
+    ax.set_ylim(-1.3, 16.1)
+    ax.axis("off")
+
+    def box(x, y, w, h, text, face=SURFACE, edge=BASE, size=8.6, weight="normal", ink=INK):
+        ax.add_patch(plt.Rectangle((x, y), w, h, facecolor=face, edgecolor=edge,
+                                   linewidth=1.2, zorder=2, joinstyle="round"))
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
+                fontsize=size, color=ink, zorder=3, linespacing=1.45, weight=weight)
+
+    def arrow(x0, y0, x1, y1, colour=MUTED):
+        ax.annotate("", (x1, y1), (x0, y0), zorder=1,
+                    arrowprops=dict(arrowstyle="-|>", color=colour, linewidth=1.2,
+                                    shrinkA=0, shrinkB=0))
+
+    def note(x, y, text, ha="left"):
+        ax.text(x, y, text, ha=ha, va="center", fontsize=7.6, color=MUTED, style="italic")
+
+    # --- inputs -----------------------------------------------------------
+    box(0.3, 14.1, 4.3, 0.95, "numeric features\nmedian-imputed, standardised", size=8.2)
+    box(5.2, 14.1, 4.5, 0.95, "categorical features\ninteger codes, 0 = missing/unseen", size=8.2)
+
+    # --- tokenizer --------------------------------------------------------
+    arrow(2.45, 14.1, 2.45, 13.35)
+    arrow(7.45, 14.1, 7.45, 13.35)
+    box(0.3, 12.3, 4.3, 1.05, r"$t_j = x_j \cdot W_j + b_j$" "\nper-feature linear map", size=8.2)
+    box(5.2, 12.3, 4.5, 1.05, r"$t_j = \mathrm{Embedding}_j[c_j]$" "\nper-feature lookup table", size=8.2)
+    note(0.3, 11.75, "FeatureTokenizer")
+
+    arrow(2.45, 12.3, 4.4, 11.3)
+    arrow(7.45, 12.3, 5.6, 11.3)
+    box(2.4, 10.35, 5.2, 0.9, "tokens — one vector per feature\n(batch, 21, d_token)",
+        face="#eef4fc", size=8.6)
+    arrow(5.0, 10.35, 5.0, 9.75)
+    box(2.4, 8.8, 5.2, 0.9, "prepend learned [CLS] token\n(batch, 22, d_token)",
+        face="#eef4fc", size=8.6)
+
+    # --- transformer blocks ----------------------------------------------
+    arrow(5.0, 8.8, 5.0, 8.15)
+    ax.add_patch(plt.Rectangle((0.9, 3.5), 8.2, 4.6, facecolor="#faf7f2",
+                               edgecolor=BASE, linewidth=1.2, linestyle=(0, (5, 3)), zorder=1))
+    ax.text(1.15, 7.82, "Transformer block  ×  n_blocks  (1–2)", fontsize=9,
+            color=INK, weight="semibold", va="center")
+
+    box(1.4, 6.35, 7.2, 1.0,
+        "Norm → Multi-head self-attention (4 heads) → Dropout → + residual", size=8.4)
+    ax.text(5.0, 6.08, "first block only: the Norm is dropped (paper §3.2 / A-4)",
+            ha="center", fontsize=7.6, color=ORANGE, style="italic")
+    arrow(5.0, 6.35, 5.0, 5.72)
+    box(1.4, 4.0, 7.2, 1.0,
+        "Norm → FFN with ReGLU → Dropout → + residual", size=8.4)
+    ax.text(5.0, 3.73, r"ReGLU$(x) = (xW_1 \odot \mathrm{ReLU}(xW_2))W_3$  —  not GELU (A-4)",
+            ha="center", fontsize=7.6, color=ORANGE, style="italic")
+
+    # --- head -------------------------------------------------------------
+    arrow(5.0, 3.5, 5.0, 2.95)
+    box(2.4, 2.0, 5.2, 0.9, "take the [CLS] row only\n(batch, d_token)",
+        face="#eef4fc", size=8.6)
+    arrow(5.0, 2.0, 5.0, 1.80)
+    box(2.4, 0.85, 5.2, 0.9, "Norm → ReLU → Linear(d_token, 1) → sigmoid\n"
+                             r"$\hat{p}$ = P(charge-off)", size=8.6, weight="semibold")
+    ax.text(5.0, -0.55, "trained with AdamW — weight decay on the linear weights only, "
+                       "never on the\ntokenizer, the norms or the biases (Table 12 / A-4)",
+            ha="center", fontsize=7.6, color=ORANGE, style="italic", linespacing=1.4)
+
+    ax.text(0.3, 15.85, "v0.4 FT-Transformer, as implemented in src/models/deep.py",
+            fontsize=10.5, color=INK, weight="semibold", va="center")
+    ax.text(0.3, 15.42, "orange marks the three places the first draft departed from the "
+                        "paper it cites (AI_AUDIT A-4)",
+            fontsize=7.8, color=ORANGE, style="italic", va="center")
+    return save_figure(fig, "algorithm_diagram", dpi=200)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--feature-sets", nargs="+", default=["extended"])
     ap.add_argument("--slices", action="store_true",
                     help="also draw the per-month and per-grade panels (loads the cohort)")
+    ap.add_argument("--diagram", action="store_true",
+                    help="redraw the v0.4 architecture diagram for docs/11 §3.3")
     args = ap.parse_args()
 
     written = []
+    if args.diagram:
+        written.append(figure_algorithm_diagram())
     for feature_set in args.feature_sets:
         table = collect_validation(feature_set)
         print(f"\n=== {feature_set}\n{table.round(4).to_string(index=False)}")

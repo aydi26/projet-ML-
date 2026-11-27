@@ -179,9 +179,30 @@ blocks, which is what the equations above state.
 Both corrections are `AI_AUDIT.md` entry **A-4**, with the measured effect.
 
 ### 3.3 Architecture diagram
-*TODO(A) — draw it. Figure: `report/figures/algorithm_diagram.png`. A diagram
-you drew yourself is also the fastest way to be ready for the defense question
-"explain your architecture without notes".*
+
+![v0.4 architecture](../report/figures/algorithm_diagram.png)
+
+Regenerate with `python scripts/report_figures.py --diagram`
+(`scripts/report_figures.py::figure_algorithm_diagram`).
+
+It is drawn from `src/models/deep.py`, **not** from the paper's figure, and the
+distinction matters here: a diagram copied from the paper would show the
+architecture we were supposed to have built rather than the one we built, which
+is precisely the error `AI_AUDIT.md` **A-4** records. The three orange
+annotations mark the places where the first draft and the citation disagreed,
+all three now resolved in the paper's favour:
+
+1. the feed-forward block uses **ReGLU**, not GELU;
+2. the **first** block omits the normalisation before attention;
+3. **AdamW decays the linear weights only** — never the tokenizer, the
+   normalisation parameters or the biases.
+
+Reading it in one sentence: every feature becomes its own vector, a learned
+`[CLS]` token is prepended, attention lets each feature be re-weighted as a
+function of every other, and the `[CLS]` row alone is read out as the
+probability. That is the whole architectural claim — an interaction is a shape
+the model represents directly, rather than something it must approximate by
+partitioning the feature space as a tree does.
 
 ### 3.4 Hyperparameters
 

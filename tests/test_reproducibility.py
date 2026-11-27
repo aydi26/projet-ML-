@@ -45,6 +45,33 @@ def test_seeding_works_without_torch():
     assert set_all_seeds(123) == 123
 
 
+def test_seed_worker_rejects_a_bad_worker_id():
+    from src.utils.seeds import seed_worker
+
+    for bad in (-1, True, 1.0, "0"):
+        with pytest.raises(ValueError):
+            seed_worker(bad)
+
+
+def test_seed_worker_makes_numpy_depend_on_the_torch_worker_seed(monkeypatch):
+    """The bug it exists to prevent: every DataLoader worker drawing the same
+    numpy stream because `random`/`numpy` state is inherited from the parent
+    while only torch's generator is re-seeded per worker."""
+    torch = pytest.importorskip("torch")
+    from src.utils.seeds import seed_worker
+
+    def numpy_draw_for(initial_seed):
+        monkeypatch.setattr(torch, "initial_seed", lambda: initial_seed)
+        seed_worker(0)
+        return np.random.rand(4)
+
+    # Two workers: torch gives them different initial seeds, so the numpy
+    # streams must differ -- that is the whole point of the hook.
+    assert not np.allclose(numpy_draw_for(1000), numpy_draw_for(1001))
+    # And the same worker seed must reproduce, or the run is not deterministic.
+    assert np.allclose(numpy_draw_for(1000), numpy_draw_for(1000))
+
+
 @pytest.mark.skipif("torch" not in sys.modules and True, reason="torch not required here")
 def test_torch_is_deterministic():
     """Two seeded runs of the same model must produce identical parameters."""
