@@ -105,7 +105,7 @@ the data, which removes the direct channel but not the proxies.
 | Risk | Affected group | Mitigation or acknowledged limitation |
 |---|---|---|
 | Geographic proxy for race and income | residents of specific zip codes and states | `zip_code` and `addr_state` excluded from every modelling set. This removes the most obvious proxy; it does not prove the model fair |
-| Income and employment proxies | low-income and self-employed applicants | `annual_inc` is in the approved set; `emp_length` is excluded from every set. Performance parity across income bands was **not** measured; we state it as a limitation rather than claim neutrality |
+| Income and employment proxies | low-income and self-employed applicants | `annual_inc` is in the approved set; employment length enters only the extended sensitivity set (`emp_length_num`). Performance parity across income bands was **not** measured; we state it as a limitation rather than claim neutrality |
 | Uneven usefulness across grades | borrowers in mid grades | The models add most ranking power where the lender already sees least risk (lift 1.70× in grade A, 1.17× in grade E): the error falls hardest on the borrowers already priced as risky |
 | Selection bias against declined applicants | applicants Lending Club rejected | No figure in this project is valid for them (F10); a deployment would need a randomised control group to measure it |
 | False alarms deny credit | creditworthy applicants flagged as risky | AP is reported with its chance level; no decision threshold is recommended, because the cost ratio of a missed default to a denied good loan was not given |

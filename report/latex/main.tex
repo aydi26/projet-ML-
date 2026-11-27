@@ -138,15 +138,88 @@ equation.}
 \subsection{Algorithm description}
 \label{sec:algorithms}
 % Source: docs/11_ALGORITHM_CARD_DL.md and docs/10_LIMITATIONS_LOG.md
-\todo{One subsection per model family: baseline, the standard algorithms of
-v0.1, the advanced variants of v0.2, the ensemble of v0.3, and the
-out-of-course algorithm of v0.4. For the last one, describe the mechanism and
-cite the reference paper.}
+Every model outputs an estimate of $\hat{p}(x)$ and is scored by the ranking
+it induces. The versions form a chain: no version was written without a
+\emph{measured} limitation of the previous one (\texttt{docs/10}).
+
+\paragraph{Baseline.} An $\ell_2$-penalised logistic regression with $C=1$ on
+the approved features, median imputation with missingness indicators,
+one-hot encoding and standardisation, all fitted inside the training block
+(\texttt{docs/05}). It is the bar every version must clear, beside two
+references taken from the lender itself: \texttt{grade} and
+\texttt{int\_rate}, used as orderings and never as features.
+
+\paragraph{v0.1 --- standard algorithms.} Three of the families named in the
+course: logistic regression (one knob, $C$), a decision tree (depth, minimum
+leaf size, split criterion) and a linear SVM (one knob, $C$; its margin is
+mapped to a probability by Platt scaling). Linear \emph{regression} is
+excluded, because least squares on a 0/1 target gives scores outside $[0,1]$;
+kernel SVM is excluded, because its cost is at least quadratic in the
+306{,}462 training rows.
+
+\paragraph{v0.2 --- advanced variants.} Motivated by L1.1 (the linear
+families are saturated: 23--28 of 30 trials end within 0.001 of the best) and
+L1.2 (the single tree is the only non-linear family, and too unstable to
+exploit it). A \emph{random forest} averages 300 trees grown on bootstrap
+subsamples with a random subset of features at each split, which lowers the
+variance of one tree. \emph{LightGBM} \citep{ke2017lightgbm} builds trees
+sequentially, each fitted to the gradient of the log-loss of the current
+ensemble, with leaf-wise growth and row and column subsampling. Both model
+interactions and thresholds that a linear score cannot. XGBoost and
+scikit-learn's histogram boosting share LightGBM's mechanism and were slower
+in the timing screen; a third booster would have added cost, not diversity.
+
+\paragraph{v0.3 --- ensemble.} Motivated by L2.4: the strong models rank the
+validation loans alike (Spearman 0.91--0.965), so whether combining them helps
+had to be measured. The members are the tuned v0.1 logistic regression, the
+v0.2 random forest and the v0.2 LightGBM, each with its own searched
+hyperparameters; v0.3 runs no new search. Two rules: the \emph{average} of the
+member probabilities, which learns nothing and is the control, and
+\emph{stacking}, a logistic regression on the member logits,
+$\hat{p}(x) = \sigma\big(b + \sum_m w_m \operatorname{logit} \hat{p}_m(x)\big)$.
+Its weights must be learned on predictions the members did not fit. The
+rolling-origin folds are not a partition of the rows, so scikit-learn's
+\texttt{StackingClassifier} cannot use them, and a shuffled $K$-fold would leak
+the future into the meta-learner. The stacker is therefore fitted on the four
+\emph{disjoint} fold windows (2013-H1 to 2014-H2), each predicted by members
+trained on earlier months only.
+
+\paragraph{v0.4 --- out-of-course algorithm.} Motivated by L3.1: the v0.3
+members make the same errors, so a member of a different family was needed.
+The FT-Transformer \citep{gorishniy2021revisiting} turns every feature into a
+token embedding, lets self-attention re-weight each token as a function of all
+the others, and predicts from a learned classification token. Its
+implementation, the departures from the paper and their measured effect are in
+\texttt{docs/11\_ALGORITHM\_CARD\_DL.md}.
 
 \subsection{Limitations}
-\todo{Limitations of the \emph{methods}, before any results. Limitations of the
-data go in Section~\ref{sec:data}; limitations of the findings go in
-Section~\ref{sec:discussion}.}
+These are properties of the methods, known before any score is read.
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Linear scores cannot represent interactions.} Logistic
+  regression and the linear SVM rank by a weighted sum: a FICO effect that
+  depends on the loan purpose is out of their reach unless it is engineered.
+  \item \textbf{A single tree has high variance.} Small changes in the training
+  months move its splits, so its fold scores and its tuned depth are unstable;
+  bagging and boosting exist to correct exactly this.
+  \item \textbf{Boosting and forests split on absolute thresholds.} A uniform
+  shift of the inputs reorders nobody under a linear score but moves loans
+  across fixed split points, so tree models are more exposed to covariate
+  shift.
+  \item \textbf{Stacking needs out-of-sample predictions, and here they come
+  from shorter histories.} The fold windows are predicted by members trained
+  on 12--30 months, while the final members are trained on 36. Weights learned
+  where the members look alike may not transfer to where they differ.
+  \item \textbf{An ensemble can only cancel errors its members do not share.}
+  Combining three models that err on the same loans cannot help, whatever the
+  rule.
+  \item \textbf{Ranking models are not calibrated by construction.} None of the
+  objectives above targets calibration directly, and a change in the default
+  rate between training and deployment shifts every predicted probability.
+  \item \textbf{The bootstrap treats loans as independent.} Loans issued in the
+  same month share the economic environment, and repeat borrowers cannot be
+  identified, so the intervals may be too narrow; three seeds and per-month
+  slices give a second reading.
+\end{itemize}
 
 % ===========================================================================
 \section{Methodology}
@@ -337,9 +410,69 @@ Table~\ref{tab:leakage}, which is the methodological core of this report.}
 \end{table}
 
 \subsection{Algorithm implementation and hyperparameters}
-\todo{Search space, search method, and the budget --- stated explicitly and
-confirmed \emph{equal} across model families. An unequal budget invalidates
-the comparison. Also: seeds, number of repetitions, hardware.}
+% Source: docs/07_EVALUATION_PROTOCOL.md, src/models/classical.py, src/automl/
+\textbf{Search method.} Optuna's TPE sampler \citep{akiba2019optuna}, seeded
+with the run seed. The objective of a trial is the mean average precision over
+the four rolling-origin folds of the training block; the best configuration
+is refitted once on the whole training block and scored once on validation.
+No hyperparameter is chosen on validation.
+
+\textbf{Equal budget.} \textbf{30 trials $\times$ 4 folds for every family}, in
+every version, checked in every result file (\texttt{n\_trials},
+\texttt{n\_folds}). Families differ in how many knobs they have, not in how
+many trials they get. A family too slow for this budget was removed with its
+measured time rather than given fewer trials: $\ell_1$ penalties (30--49\,s per
+fit against about 2\,s for $\ell_2$, for the same AP) and kernel SVM. v0.3
+runs no search; its members keep their own. v0.4 keeps the 30 trials but cuts
+the cost of each, in three declared ways that can only weaken its search
+(\texttt{docs/10}, L4.1).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{llll}
+    \toprule
+    Family & Hyperparameter & Range & Scale \\
+    \midrule
+    Logistic regression ($\ell_2$) & $C$ & $10^{-4}$ -- $10^{2}$ & log \\
+    Linear SVM ($\ell_2$) & $C$ & $10^{-4}$ -- $10^{2}$ & log \\
+    Decision tree & max depth & 2 -- 20 & linear \\
+     & min samples per leaf & 20 -- 5{,}000 & log \\
+     & criterion & gini, entropy & --- \\
+    Random forest (300 trees) & max features & 0.1 -- 0.8 & linear \\
+     & min samples per leaf & 20 -- 2{,}000 & log \\
+     & max samples & 0.1 -- 0.5 & linear \\
+    LightGBM (subsample 0.8) & learning rate & 0.01 -- 0.2 & log \\
+     & number of trees & 100 -- 1{,}000 & log \\
+     & number of leaves & 8 -- 256 & log \\
+     & min child samples & 20 -- 2{,}000 & log \\
+     & column sample & 0.4 -- 1.0 & linear \\
+    \bottomrule
+  \end{tabular}
+  \caption{Search spaces of v0.1 and v0.2 (\texttt{src/models/classical.py}).
+  No class weighting in any family: reweighting moves the intercept and
+  distorts the probabilities that calibration reads; imbalance is handled by
+  the metric.}
+  \label{tab:spaces}
+\end{table}
+
+\textbf{Preprocessing inside the search.} Every imputer, encoder and scaler
+is part of the model pipeline and is refitted on each fold's training rows.
+Only the linear families are standardised; trees are invariant to scaling.
+
+\textbf{Seeds and repetitions.} Every run is repeated under seeds 42, 43 and
+44, fixed before any result was seen. The seed reaches the sampler and every
+model constructor (bootstrap, subsampling, initialisation). For the convex
+models the three seeds give identical validation AP to $10^{-5}$, so for them
+the decision rests on the bootstrap (L1.5).
+
+\textbf{Hardware and cost.} CPU only, no GPU; LightGBM is
+deterministic (\texttt{deterministic=True}, row-wise histograms). Recorded fit
+time over the three seeds and both feature sets: 58\,min for v0.1, 127\,min for
+v0.2 (74 of them for the random forest on the extended set) and 6\,min for
+v0.3. Every run writes its config with the git commit, its metrics and its
+validation probabilities, so that each number in this report can be traced to
+a run.
 
 % ===========================================================================
 \section{Results}
