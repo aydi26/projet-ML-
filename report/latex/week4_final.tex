@@ -1,0 +1,267 @@
+% ---------------------------------------------------------------------------
+% ML-2026 — Week 4 deliverable: Final Results and Critical Analysis
+% ESILV — Machine Learning 2026 — N. Mellouli
+%
+% Compile:  tectonic week4_final.tex
+%
+% Test-block figures live in the macros below: they are written once, from
+% experiments/results/final_test__<date>.json, after the single scoring.
+% ---------------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+\captionsetup{font=small, labelfont=bf}
+\setlist[itemize]{leftmargin=1.3em, itemsep=1.5pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=1.5pt, topsep=3pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0.9em}{0.4em}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\parskip}{0.34em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{10em}
+
+% --- test-block figures, written once from final_test__<date>.json ---------
+\newcommand{\testBaseline}{PENDING}
+\newcommand{\testVone}{PENDING}
+\newcommand{\testVtwo}{PENDING}
+\newcommand{\testVthree}{PENDING}
+\newcommand{\testVfour}{PENDING}
+\newcommand{\testGrade}{PENDING}
+\newcommand{\testRate}{PENDING}
+\newcommand{\testWinnerVsRate}{PENDING}
+\newcommand{\testWinner}{PENDING}
+
+\newenvironment{keypoint}
+  {\par\smallskip\noindent\hrule\medskip\itshape\small}
+  {\par\medskip\noindent\hrule\smallskip}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Final Results and Critical Analysis\par}
+  \vspace{0.3em}
+  {\large Predicting Consumer-Loan Default at Origination --- Week 4\par}
+  \vspace{0.8em}
+  {\normalsize Clément \quad$\cdot$\quad Richard \quad$\cdot$\quad Oussama \quad$\cdot$\quad Adrian\par}
+  \vspace{0.3em}
+  {\small Major: Data \& Artificial Intelligence\\
+   ESILV --- Machine Learning 2026 --- N.~Mellouli\par}
+\end{center}
+\vspace{0.4em}
+\hrule
+\vspace{0.7em}
+
+% ============================================================================
+\section{The question, and what would count as answering it}
+
+Week 1 fixed the question before any model existed:
+
+\begin{keypoint}
+Can an automated, leakage-controlled machine-learning pipeline, restricted to
+information available at origination, rank 36-month loan applicants by default
+risk better than the lender's own credit grade --- and does that advantage
+survive when the model is evaluated on later loan vintages than the ones it was
+trained on?
+\end{keypoint}
+
+Two things in that sentence do the work. \textbf{``better than the lender's own
+grade''} sets the bar at 0.2309 average precision rather than at the 0.1512
+chance floor, which is the difference between a result and a truism. And
+\textbf{``later vintages''} means the answer has to come from a block the models
+never saw, scored once.
+
+% ============================================================================
+\section{The single test scoring}
+
+The test block --- 161{,}997 loans issued 2015-07 to 2015-12, 14.70\,\%
+charged off --- was read exactly once, by
+\texttt{scripts/run\_final\_test.py -{}-confirm}, the only code in the
+repository that opens it.
+
+What was frozen beforehand, and read from the record rather than retyped:
+
+\begin{itemize}
+  \item \textbf{which model represents each version} --- the winner on mean
+        validation average precision, taken from that version's recorded
+        summary;
+  \item \textbf{its hyperparameters} --- from that model's recorded seed-42
+        run;
+  \item \textbf{the feature set} --- extended as the headline, approved as the
+        sensitivity, decided in week 2 and unchanged since.
+\end{itemize}
+
+Every model was refitted on the \textbf{training block alone}, exactly as the
+recorded runs were. Refitting on train plus validation would almost certainly
+score higher and would be a different model from the one every validation
+number in this project describes.
+
+The test is scored under the project seed only. Repeating it under three seeds
+would be three looks at the test block, which is what the protocol forbids; the
+three-seed repetition stays where it belongs, on validation.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model (test block, 2015-H2) & Avg.\ precision & vs \texttt{int\_rate} & Lift over chance \\
+\midrule
+Chance (block prevalence) & 0.1470 & --- & 1.000$\times$ \\
+Baseline (week 2)         & \testBaseline & --- & --- \\
+v0.1 logistic regression  & \testVone & --- & --- \\
+v0.2 LightGBM             & \testVtwo & --- & --- \\
+v0.3 stacking             & \testVthree & --- & --- \\
+v0.4 FT-Transformer       & \testVfour & --- & --- \\
+\midrule
+Lending Club \texttt{grade}     & \testGrade & --- & --- \\
+Lending Club \texttt{int\_rate} & \testRate & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{w4_fig01_model_comparison_extended.png}
+\caption{Validation average precision across every version, with the lender's
+own assessment in orange. The test figures above are the single confirmation of
+this ordering, not a second selection opportunity.}
+\end{figure}
+
+% ============================================================================
+\section{Interpretation}
+
+\textbf{The honest form of the answer.} Where the paired bootstrap interval on
+the difference contains zero, the conclusion is ``no detectable difference at
+this sample size'', not a winner. Two overlapping individual intervals are not
+that test; only the interval on the difference is, and that is what
+\texttt{src/evaluation/metrics.py::compare} computes.
+
+\textbf{What the project establishes, independently of which model wins.}
+
+\begin{enumerate}
+  \item \textbf{The binding constraint is the feature allowlist, not the
+        model.} On Module 1's approved set --- five fields, of which three are
+        the same FICO number --- no version beats the lender's grade at all,
+        and the whole v0.1 to v0.2 gain is $+$0.0009. On the extended set the
+        same algorithms gain 0.04 to 0.05. The difference between the two
+        feature sets is larger than the difference between the best and worst
+        model inside either. Any further work should buy features, not capacity.
+  \item \textbf{An ensemble of similar models cannot help, and we measured
+        why.} v0.3 scores below the single LightGBM it combines because the
+        members' out-of-fold errors correlate at 0.995 to 0.9996
+        (\texttt{docs/10} L3.1). This is reported as a result rather than tuned
+        away, which is the point of having fixed the decision rule in advance.
+  \item \textbf{The lender's own price is a serious competitor.}
+        \texttt{int\_rate} alone reaches 0.2517 on validation --- above every
+        v0.1 model --- because it is Lending Club's whole scorecard compressed
+        into one number. A project that compared only against the chance floor
+        would have declared victory in week 2.
+\end{enumerate}
+
+% ============================================================================
+\section{Critical analysis and limitations}
+
+The limitations that bound the conclusion, in the order a sceptical reader
+would raise them. All are recorded in \texttt{docs/10} and
+\texttt{docs/08\_RISK\_REGISTER.md}.
+
+\textbf{Group leakage cannot be measured, only declared.} The snapshot has no
+borrower identifier: \texttt{member\_id} is 100\,\% empty and \texttt{id} is per
+loan. Using a fingerprint proxy --- employer title, zip, state, earliest credit
+line --- 738 to 3{,}916 groups cross the train/validation boundary, and their
+outcomes agree far more than chance (0.9175 against 0.8002 under permutation).
+For a six-feature logistic regression this is immaterial; for the
+high-capacity versions it is not, and no guard in this repository can rule it
+out. It is a property of the data, not of the pipeline.
+
+\textbf{The population is narrow by construction.} 36-month individual loans,
+resolved outcome, issued 2012 to 2015 --- chosen because those vintages have
+had the full term to default. Nothing here transfers to 60-month loans, joint
+applications, or current lending conditions a decade later.
+
+\textbf{Accepted loans only.} The file contains funded loans. The model is
+valid for the accepted population and says nothing about applicants who were
+declined; reject inference was declared out of scope in week 1 and remains so.
+
+\textbf{\texttt{grade} and \texttt{int\_rate} are references, not features.}
+They are available at origination, so using them would be legitimate --- but
+they encode the platform's own scorecard, and a model built on them partly
+predicts Lending Club rather than the borrower. They appear in every table as
+the bar to clear, never inside a model.
+
+\textbf{The deep model ran on a reduced budget.} \texttt{d\_token} 64 against
+the paper's 192, one or two blocks against three, 15 epochs against
+train-to-convergence, and a search whose trials are deliberately cheaper
+(\texttt{docs/10} L4.1--L4.3). Every one of those gives v0.4 less than the
+others get, so they cannot have inflated it --- but they do bound the negative
+case: a loss for v0.4 means \emph{this budget of} FT-Transformer lost, not that
+the architecture cannot work here.
+
+\textbf{No cost ratio, therefore no operating threshold.} The data carries no
+loss-given-default and no funding cost, so the charter refused to claim a
+profit optimisation and this report keeps that refusal. The models are
+delivered as rankings with calibrated probabilities; choosing a cut-off is a
+business decision that needs numbers we do not have.
+
+\textbf{Fair lending.} No protected attribute is present, but \texttt{zip\_code}
+and \texttt{addr\_state} are established proxies for race and income. They are
+excluded from the modelling set, and the project reports disparities rather
+than claiming to have removed them.
+
+% ============================================================================
+\section{What we would do differently}
+
+\begin{enumerate}
+  \item \textbf{Settle the feature allowlist in week 1, not week 3.} It turned
+        out to be worth more than every modelling decision combined, and it was
+        knowable from the Lending Club field definitions on day one.
+  \item \textbf{Bound the cohort by maturity before freezing any protocol.} The
+        first split put 12.1\,\% of a year's issuance in the test block and
+        changed what the label meant between train and test. It was caught, but
+        only by an audit, and the fix invalidated a week of recorded numbers.
+  \item \textbf{Budget the deep model before choosing it.} 240\,s per epoch on
+        four CPU threads against 1.8\,s for a whole LightGBM fit is a factor
+        that should have shaped the search design from the start rather than
+        being accommodated afterwards.
+\end{enumerate}
+
+% ============================================================================
+\section{Reproducibility}
+
+Everything in this report regenerates from a clean clone:
+
+\begin{enumerate}[label=\arabic*.]
+  \item \texttt{pip install -r requirements.txt}
+  \item \texttt{python scripts/download\_data.py} --- or drop the CSV into
+        \texttt{data/raw/}; the loader accepts the Kaggle \texttt{.csv.gz} and
+        the uncompressed mirror alike, and the snapshot's SHA-256 is recorded
+        in \texttt{src/config.py}
+  \item \texttt{python scripts/run\_baseline.py -{}-extended}
+  \item \texttt{python scripts/run\_automl.py -{}-version v0\_1 -{}-trials 30}
+        (then \texttt{v0\_2}, \texttt{v0\_3}, \texttt{v0\_4})
+  \item \texttt{python scripts/run\_final\_test.py -{}-dry-run}, then
+        \texttt{-{}-confirm}
+  \item \texttt{python scripts/report\_figures.py}
+\end{enumerate}
+
+Seed 42 throughout, with 43 and 44 for the validation-level repetition.
+Dependencies are pinned. One config per run is committed under
+\texttt{experiments/configs/}, so every number in this document traces to the
+run id that produced it. AI assistance is disclosed in
+\texttt{ai\_governance/PROMPT\_LOG.md}, and four audited flaws --- including one
+in this module --- are recorded in \texttt{ai\_governance/AI\_AUDIT.md}.
+
+\end{document}
