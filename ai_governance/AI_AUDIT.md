@@ -447,7 +447,7 @@ reorder a ranking.
 
 ### A-7 — **C** · Synthetic loan benchmark was not comparable to real Lending Club
 
-- **Author:** C (drafted with AI assistance; pending review by C) · **Date:** 2026-11-27 · **Module:** 2
+- **Author:** C (drafted with AI assistance; reviewed by C on 2026-11-27) · **Date:** 2026-11-27 · **Module:** 2
 - **Severity:** minor (would change the interpretation, not our measured results)
 - **Location:** `docs/06_SOTA_BENCHMARKS.md`, benchmark #3
 - **Related prompt:** PROMPT_LOG disclosure row, “Module 2 SOTA benchmark research”
@@ -492,7 +492,7 @@ was used for this benchmark analysis.
 
 **Verification status**
 > Full-text dataset details and Table 2 were checked against the publisher PDF.
-> Drafted with AI assistance; pending review by C.
+> Drafted with AI assistance; reviewed and accepted by C on 2026-11-27.
 
 ---
 
