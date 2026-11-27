@@ -368,12 +368,113 @@ difference is insignificant, and non-overlapping ones are not required for it to
 be real.
 
 ### 6.1 Reading of the result
-*TODO(A) — if `excludes_zero` is false, the conclusion is "no detectable
-difference at this sample size", not a winner.*
+
+**The pre-registered expectation in §4.3 was correct**, which is worth stating
+plainly because it was written down before the model ran: v0.4 would land
+between v0.1 and v0.2, lose to LightGBM, and had roughly a 1-in-4 chance of
+beating it. It landed at 0.2527 against v0.1's 0.2512 and v0.2's 0.2629, and
+lost to LightGBM by an interval that excludes zero. The forecast was committed
+in advance, so this reads as a test rather than as a story fitted afterwards.
+
+**Against the lender, the result splits.** v0.4 beats `grade` by +0.0218
+[+0.0174, +0.0262] — a real margin — but against `int_rate` the difference is
++0.0010 [−0.0038, +0.0058]. That interval contains zero, so the conclusion is
+**no detectable difference at this sample size**, not a narrow win. A
+seed-43 refit puts the same comparison at −0.0009 [−0.0055, +0.0033], on the
+other side of zero, which is the same conclusion seen from the other direction.
+
+#### The hypothesis that motivated this version is refuted
+
+v0.4 exists because of L3.1: v0.3's members erred identically (correlation
+0.995–0.9996), so the ensemble had nothing to cancel, and the stated remedy was
+"a member that errs elsewhere". A different mechanism — attention over feature
+tokens rather than axis-aligned splits — was the candidate. It is not that
+member, and three measurements say so.
+
+**First, a caveat on the measure itself, because without it the numbers are
+unreadable.** Residual correlation on a rare event is dominated by `y`: shuffling
+two prediction vectors so they are *genuinely independent* still yields a
+residual correlation of **0.957 to 0.962**. So the floor is not 0, it is ~0.96,
+and v0.4-vs-LightGBM at 0.9972 must be read against that floor rather than
+against zero. The comparison between pairs stays valid — every pair carries the
+same artefact — but the absolute figure overstates agreement badly, and this
+applies equally to the 0.995–0.9996 quoted in L3.1. Flagged for Module 3 in
+L4.6; not silently edited into their document.
+
+**Second, the interpretable version of the same question.** Of the riskiest
+decile each model flags (12,079 loans), v0.4 and LightGBM share **75.1 %**
+against a 10 % chance level. More tellingly, v0.4 overlaps the *linear* model at
+79.0 % — more than it overlaps the tree it was meant to differ from.
+
+**Third, and decisively: where they disagree, v0.4 is the one that is wrong.**
+
+| Of the 3,008 loans in one top decile but not the other | Default rate |
+|---|---|
+| Flagged by v0.4, missed by LightGBM | **23.9 %** |
+| Flagged by LightGBM, missed by v0.4 | **30.1 %** |
+
+That is not "errs elsewhere", it is "errs worse". And it predicts what blending
+does, which is the confirmation: every rank-average of the two scores *below*
+LightGBM alone, rising monotonically towards it as v0.4's weight falls — 0.2592
+at equal weight, 0.2610 at 0.3, 0.2616 at 0.2, against 0.2627 for LightGBM on
+its own. There is no weight at which v0.4 contributes.
+
+**What this says about the problem rather than the model.** Three model families
+with very different inductive biases — a linear scorecard, gradient-boosted
+trees, and attention over feature tokens — land within 0.012 AP of each other
+and flag substantially the same loans. The ceiling is in the signal available at
+origination, not in the capacity of the model applied to it. That is the same
+conclusion the feature-set comparison reaches from the other side: moving from
+the approved allowlist to the extended one is worth about 0.04 AP, while every
+model choice inside either set is worth under 0.012. **Buy features, not
+capacity.**
 
 ### 6.2 Calibration
-*TODO(A) — neural networks are systematically over-confident (Guo et al., 2017,
-ICML). Report Brier and ECE before and after correction, and note that a
-strictly monotone calibrator leaves AUC unchanged by construction. Be precise
-here: isotonic regression is only weakly monotone and introduces ties, so it can
-move AUC slightly — see `tests/test_metrics.py` for the demonstration.*
+
+The expectation going in was Guo et al. (ICML 2017): modern neural networks are
+systematically **over**-confident, so a correction is expected rather than
+optional. The first half of that held and the second half did not, so both are
+reported.
+
+Measured on validation, with every calibrator **cross-fitted over 5 stratified
+folds** — fitting a map on the same rows it is then scored on would make any
+calibrator look good:
+
+| Model | ECE raw | ECE Platt | ECE isotonic | Brier raw | AP raw | AP Platt | AP isotonic |
+|---|---|---|---|---|---|---|---|
+| **v0.4 FT-Transformer** | 0.0309 | 0.0129 | 0.0007 | 0.12341 | 0.2527 | 0.2526 | 0.2505 |
+| v0.2 LightGBM | 0.0112 | 0.0185 | 0.0003 | 0.12171 | 0.2627 | 0.2627 | 0.2598 |
+| v0.1 logreg | 0.0125 | 0.0183 | 0.0011 | 0.12267 | 0.2512 | 0.2511 | 0.2487 |
+
+**v0.4 is the worst-calibrated of the three**, by a factor of about 2.7 on ECE,
+and it is the only one the correction improves. That much matches the paper.
+
+**But its error is under-confidence, not over-confidence.** Mean predicted
+probability 0.1203 against 0.1512 observed. Guo et al. describe the opposite
+direction, so the citation does not explain this result and is not used to.
+
+The reason is visible once all three models are put side by side: LightGBM
+predicts 0.1402 and logreg 0.1403 on the same rows, also below 0.1512. **Every**
+model under-predicts, because all of them are fitted on a training block with
+13.25 % defaults and scored on a validation block with 15.12 %. That is the
+out-of-time prevalence shift of L1.2, not a property of neural networks. Only
+the *excess* of v0.4's ECE over the other two is attributable to the
+architecture.
+
+**Platt scaling helps v0.4 and hurts the other two** (0.0112 → 0.0185,
+0.0125 → 0.0183). A two-parameter logistic map cannot represent a prevalence
+shift, so on models that are already nearly calibrated it spends its two
+parameters and leaves them worse.
+
+**The choice of calibrator is a real trade-off, and the project's primary metric
+decides it.** Isotonic regression drives ECE to ~0.000 for all three models but
+costs 0.0022 AP on v0.4 and 0.0029 on LightGBM — because it is only *weakly*
+monotone and introduces ties, which a ranking metric feels. Platt is *strictly*
+monotone and leaves AP unchanged to four decimals (0.2527 → 0.2526, the
+remaining 1e-4 coming from the cross-fitting folds, not from the map).
+
+Since this project's primary metric is average precision and the deliverable is
+a ranking, `src/evaluation/calibration.py` defaults to **sigmoid**: it is the
+option that cannot reorder borrowers. A deployment that needed probabilities for
+a pricing decision rather than a ranking should choose isotonic and accept the
+0.003 AP, and that is a different deliverable than the one week 1 specified.
