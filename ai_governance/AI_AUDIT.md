@@ -158,7 +158,10 @@ windows.
 > Skipping the first window is right: stacking cannot be scored there without
 > fitting on it. The flaw is in the comparison. A mean over windows 2–4 was put
 > next to means over windows 1–4, and window 1 (2013-H1, the shortest history)
-> is the hardest. The pattern "compare CV means" is valid only when every model
+> scores below the mean of windows 2–4 (LightGBM, seed 42: 0.2152 against 0.2264),
+> so leaving it out raises the mean. (A first draft of this entry called window 1
+> "the hardest"; it is not: 2013-H2 is the lowest window for every model and seed.
+> Corrected 2026-11-27 from the recorded fold scores.) The pattern "compare CV means" is valid only when every model
 > is scored on the same folds, an assumption the AI kept from the single-model
 > case.
 

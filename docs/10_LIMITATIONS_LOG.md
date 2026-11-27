@@ -289,9 +289,9 @@ v0.2 LightGBM 0.0112.
 
 | # | Limitation | Evidence | Severity | Addressed in |
 |---|---|---|---|---|
-| L3.1 | **The members make the same errors**, so there is almost nothing for a combination to cancel | Correlation of the errors y − p on the out-of-fold rows: 0.995–0.997 on the extended set, 0.998–0.9996 on the approved set (seed 42). On validation the stacked score agrees with v0.1 logreg at rank correlation 0.96 and with the average at 0.999 | High | v0.4 (Module 4): a member that errs elsewhere is the only way an ensemble can help. The diversity measure is `src/models/ensemble.py::diversity_report`, to apply to v0.4 before combining |
+| L3.1 | **The members make the same errors**, so there is almost nothing for a combination to cancel | Correlation of the errors y − p on the out-of-fold rows: 0.995–0.997 on the extended set, 0.998–0.9996 on the approved set (seed 42). **These figures must be read against a floor, not against zero** (raised by Module 4, L4.6): with 15 % defaults the residual is dominated by y, so two *independent* score vectors already give a residual correlation of 0.956–0.962 on the extended set and 0.983–0.986 on the approved set (validation, seed 42, member scores shuffled; analytically ≈ var(y)/(var(y)+var(p))). Measured above that floor, the agreement is still high: on validation the observed residual correlations (0.9953–0.9978 extended, 0.9986–0.9998 approved) cover 88–94 % and 92–99 % of the distance from the floor to 1. The floor-free measure says the same: the members share 71–80 % of their riskiest decile (12,079 loans) on the extended set and 69–86 % on the approved set, against 10 % by chance. Where two members disagree, the loans only LightGBM flags default more often (28.5–29.3 %) than those only logreg or RF flag (24.3–25.1 %), so the others add worse picks, not different good ones. On validation the stacked score agrees with v0.1 logreg at rank correlation 0.96 and with the average at 0.999 | High | v0.4 (Module 4): a member that errs elsewhere is the only way an ensemble can help. The diversity measure is `src/models/ensemble.py::diversity_report`, to apply to v0.4 before combining, read against its shuffled floor or with the top-decile overlap |
 | L3.2 | **The stacker is fitted where the members look alike, and applied where they do not.** It under-weights LightGBM | On the out-of-fold windows, where each member has seen 12–30 months, the members are close: AP 0.2279 (LightGBM), 0.2248 (RF), 0.2236 (logreg), seed 42. Refitted on all 36 training months, they separate on validation: 0.2629, 0.2566, 0.2512 (means). The tree ensembles gain more from data than the linear model, so the weights learned on the windows give LightGBM only 0.56–0.75 | High | Not fixed in v0.3. A remedy is to fit the stacker on a block predicted by members trained on as much history as the final ones, e.g. a holdout after the training block, which here would be validation itself and is excluded |
-| L3.3 | **Fold scores of the combinations are not comparable with those of single models** | Stacking skips the first window (2013-H1), the hardest one; its CV mean is over three windows. On the same three windows, seed 42, stacking scores 0.2278 against 0.2264 for LightGBM, a gain that **validation contradicts** (−0.0014) | Medium (reporting) | Compare fold scores on matched windows only; the report quotes validation for every version |
+| L3.3 | **Fold scores of the combinations are not comparable with those of single models** | Stacking skips the first window (2013-H1), which scores below the mean of the three later ones (LightGBM, seed 42: 0.2152 against 0.2264; the lowest window is 2013-H2 for every model and seed), so its CV mean over three windows is raised by the omission alone. On the same three windows, seed 42, stacking scores 0.2278 against 0.2264 for LightGBM, a gain that **validation contradicts** (−0.0014) | Medium (reporting) | Compare fold scores on matched windows only; the report quotes validation for every version |
 | L3.4 | **Calibration improves, ranking does not** | Stacking ECE 0.0094 against 0.0112 for LightGBM; mean predicted PD 0.142 against 0.151 observed: the under-prediction of L1.6 and L2.5 remains, smaller | Low | Module 4 calibration, for whichever model is final |
 | L3.5 | **No slice where the ensemble wins** | Stacking stays below v0.2 LightGBM in each of the six months of 2015-H1 (e.g. 2015-04: 0.2720 vs 0.2742) and in every grade except A (0.0985 vs 0.0982); its gap to `int_rate` is positive in every grade and month | Low | — |
 
@@ -414,11 +414,14 @@ survive them.
 fair: the members are the v0.1 and v0.2 models with their own tuned
 hyperparameters, v0.3 received no extra search, and LightGBM v0.2 is compared
 on exactly the predictions it reported. The reason is measured, not guessed:
-the members make the same errors (L3.1, error correlation ≥ 0.995) and the
+the members make the same errors (L3.1: 71–80 % of their riskiest decile in
+common against 10 % by chance; error correlation ≥ 0.995 against an
+independence floor of about 0.96) and the
 stacker is fitted on windows where they look more alike than they do once
 trained on the full history (L3.2). The fold scores even suggested a small
 gain that validation contradicts (L3.3), a reminder of why the decision rule
-reads validation, and why the test block is kept for the final model only.
+reads validation, and why the test block is kept until every selection is
+frozen (it was scored once, in week 4; doc 07 change log, 2026-11-27).
 
 On the approved features, the average beats the week-2 baseline in 3 of 3
 seeds, but by +0.0014 AP: a detectable difference, not a useful one. The
