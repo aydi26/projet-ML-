@@ -64,7 +64,7 @@ def main() -> int:
     data = load_experiment_data()
     references = reference_scores(data)
     print(f"train {len(data['train']):,} rows, valid {len(data['valid']):,} rows, "
-          f"{len(data['folds'])} rolling-origin folds. The test block is not loaded.")
+          f"{len(data['folds'])} rolling-origin folds. No test row is returned or scored.")
 
     pd.set_option("display.width", 200)
     for feature_set in args.feature_sets:
@@ -104,7 +104,7 @@ def main() -> int:
         print(summary.round(4).to_string(index=False))
         print(f"wrote {out.relative_to(ROOT)}")
 
-    print("\nThe test block was not read. It is scored once, in week 4.")
+    print("\nNo test row was scored here; the test block is scored once, by scripts/run_final_test.py.")
     return 0
 
 

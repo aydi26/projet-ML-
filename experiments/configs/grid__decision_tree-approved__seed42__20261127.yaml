@@ -1,0 +1,40 @@
+run_id: grid__decision_tree-approved__seed42__20261127
+git:
+  commit: b143553c0c637509dcae51b51fe12368015aad3a
+  dirty: true
+version: grid
+model: decision_tree
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 42
+grid:
+  max_depth:
+  - 4
+  - 8
+  - 12
+  - 16
+  - 20
+  min_samples_leaf:
+  - 20
+  - 100
+  - 500
+  - 1000
+  - 5000
+  criterion:
+  - gini
+  - entropy
+n_configs: 50
+n_folds: 4
+metric: pr_auc
+compared_to: v0_1__decision_tree-approved__seed42__20261126
+best_params:
+  max_depth: 8
+  min_samples_leaf: 500
+  criterion: entropy

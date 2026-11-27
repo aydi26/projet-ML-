@@ -12,6 +12,7 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 
 - Repository structure, documentation templates, notebook outlines
 - Baseline (logistic regression + calibration) implemented in `src/models/baseline.py` and fitted on the corrected split by `scripts/run_baseline.py` (seed 42): validation average precision 0.2095 [0.2055, 0.2139] against a 0.1512 chance level, ROC-AUC 0.6230, Brier 0.1257, ECE 0.0166. It loses to Lending Club's own grade (0.2309) by -0.0214 [-0.0253, -0.0176]. Card: `docs/05_BASELINE_CARD.md`. The test block has not been scored
+- Grid-search check of the v0.1 baselines (2026-11-27): `src/automl/grid.py` and `scripts/run_grid_search.py` run an exhaustive `GridSearchCV` (logreg: 13 values of C; tree: 5 × 5 × 2) over the same folds, pipeline and score as the TPE search, and compare each grid winner with the recorded TPE winner. It is a check, not a version: no winner changes. Rationale in doc 07 §2.1. Result: the grid lands where TPE landed. Logreg's best C is the grid point next to TPE's, with equal fold and validation AP. The tree picks a different configuration with the same score (validation grid − TPE −0.00001 and +0.0005, intervals containing zero). Details in doc 10 L1.1–L1.2
 
 ---
 

@@ -168,7 +168,9 @@ subsamples with a random subset of features at each split, which lowers the
 variance of one tree. \emph{LightGBM} \citep{ke2017lightgbm} builds trees
 sequentially, each fitted to the gradient of the log-loss of the current
 ensemble, with leaf-wise growth and row and column subsampling. Both model
-interactions and thresholds that a linear score cannot. XGBoost and
+interactions and thresholds that a linear score cannot. In the usual taxonomy
+of ensemble methods, the forest is \emph{bagging} (bootstrap aggregation of
+trees, plus random feature subsets) and LightGBM is \emph{boosting}. XGBoost and
 scikit-learn's histogram boosting share LightGBM's mechanism and were slower
 in the timing screen; a third booster would have added cost, not diversity.
 
@@ -178,7 +180,10 @@ had to be measured. The members are the tuned v0.1 logistic regression, the
 v0.2 random forest and the v0.2 LightGBM, each with its own searched
 hyperparameters; v0.3 runs no new search. Two rules: the \emph{average} of the
 member probabilities, which learns nothing and is the control, and
-\emph{stacking}, a logistic regression on the member logits,
+\emph{stacking}, a logistic regression on the member logits. The average is
+soft voting with equal weights: a test checks that it equals scikit-learn's
+\texttt{VotingClassifier(voting="soft")} on the same members to $10^{-12}$.
+The stacking rule is
 $\hat{p}(x) = \sigma\big(b + \sum_m w_m \operatorname{logit} \hat{p}_m(x)\big)$.
 Its weights must be learned on predictions the members did not fit. The
 rolling-origin folds are not a partition of the rows, so scikit-learn's
@@ -444,15 +449,23 @@ remain inside the training block. This follows decision D-5 in
   \label{tab:leakage}
 \end{table}
 
-\paragraph{Implementation caveat.} Code inspection shows that
-\texttt{load\_experiment\_data()} currently loads and feature-engineers the
-full cohort before selecting train and validation, and reads test
-\texttt{issue\_d} for the temporal-order assertion. It does not score test
-labels in that path, but it does not satisfy a strict no-read boundary. The
-issue is in Module 3 code and was not changed here. Module 4 reports that the
-explicit final scoring run has already occurred once; \texttt{--confirm}
-requires deliberate invocation but does not prevent a repeated invocation.
-This review did not execute either path or inspect test-block observations.
+\paragraph{Where the test boundary sits.} The boundary is defined by what
+reaches a model, not by what is read from disk:
+\begin{itemize}[leftmargin=*]
+  \item \texttt{load\_experiment\_data()} reads the whole cohort and engineers
+  its features row by row. No statistic is computed across rows, so no test
+  loan can change a training row.
+  \item It then tags each loan with its block, using the fixed dates above,
+  and returns only the training frame, the validation frame and the folds.
+  \item The test block is used for a single assertion: its
+  \texttt{issue\_d} values must all postdate validation. No test feature or
+  label is returned.
+  \item Test scoring is a separate script, \texttt{scripts/run\_final\_test.py},
+  which runs only with \texttt{--confirm}. It was run once, on 2026-11-27,
+  after every selection had been frozen.
+  \item The flag guards against an accidental run, not a deliberate second
+  one: no one-time lock is enforced in code.
+\end{itemize}
 
 \subsection{Algorithm implementation and hyperparameters}
 % Source: docs/07_EVALUATION_PROTOCOL.md, src/models/classical.py, src/automl/
@@ -472,6 +485,55 @@ $\ell_2$, for the same AP) and kernel SVM. v0.3 is an ensemble of already tuned
 members and runs no new search. v0.4 keeps 30 trials but cuts the cost of each
 in three declared ways that can only weaken its search (\texttt{docs/10},
 L4.1).
+
+\textbf{Why TPE and not a grid, and the grid as a check.} An exhaustive grid
+search gives each family a budget that grows with its number of knobs: four
+values for each of LightGBM's five knobs is already 1{,}024 configurations,
+34 times the 30 trials, and four values per knob is too coarse to find an
+optimum. The equal-budget rule therefore uses TPE trials. The v0.1 baselines
+are small enough for a grid, so one was run as a check on the TPE search
+(\texttt{scripts/run\_grid\_search.py}, seed 42, both feature sets):
+\begin{itemize}[leftmargin=*]
+  \item \texttt{GridSearchCV} over 13 values of $C$ for the logistic
+  regression, and $5\times5\times2$ values of depth, leaf size and criterion
+  for the tree, all inside Table~\ref{tab:spaces};
+  \item the same pipeline, the same four folds (passed as index pairs), the
+  same objective and the same refit;
+  \item it changes no version and no winner.
+\end{itemize}
+% Source: experiments/results/grid__summary__20261127.csv and the four
+% grid__*__seed42__20261127.json records.
+The grid confirms the TPE search and changes nothing:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Logistic regression.} The grid's best $C$ is the grid point
+  next to TPE's: 0.1 against 0.059 on the approved set, 0.01 against 0.012 on
+  the extended set.
+  \begin{itemize}
+    \item Fold AP agrees to $10^{-4}$: 0.1863 and 0.2199 for both searches.
+    \item Validation AP agrees too: 0.2096 and 0.2512. The paired difference
+    is $+0.00001$, with intervals inside $\pm 0.00003$.
+    \item 25 of TPE's 30 trials score within 0.001 of the grid's best. The
+    objective is flat in $C$ (L1.1).
+  \end{itemize}
+  \item \textbf{Decision tree.} The two searches pick different trees with
+  the same score.
+  \begin{itemize}
+    \item Approved set: the grid picks depth 8, leaf 500, entropy (fold AP
+    0.1813). TPE picked depth 20, leaf 946, gini (0.1815).
+    \item Extended set: the grid picks depth 12, leaf 500, entropy (0.1938).
+    TPE picked depth 18, leaf 457, entropy (0.1937).
+    \item Validation differences, grid minus TPE: $-0.00001$
+    $[-0.0010, +0.0011]$ on approved and $+0.0005$ $[-0.0005, +0.0014]$ on
+    extended. No detectable difference.
+    \item On the extended set, depths 12, 16 and 20 tie at leaf size 500. The
+    leaf size sets the score; beyond depth 12 the depth hardly does. This is
+    the flat, unstable optimum of L1.2.
+    \item TPE's trees fall between grid points, and match the grid to within
+    0.0003 fold AP with 30 trials against 50.
+  \end{itemize}
+  \item \textbf{Cost.} 25\,s and 108\,s for the two logistic grids, 115\,s
+  and 554\,s for the two tree grids.
+\end{itemize}
 
 \begin{table}[htbp]
   \centering
