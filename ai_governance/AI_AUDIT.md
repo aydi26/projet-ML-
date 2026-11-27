@@ -348,7 +348,7 @@ The selector now applies this allowlist only to the Lending Club schema; generic
 
 - **Author:** A (drafted with AI assistance; reviewed and accepted by A on 2026-11-27) · **Date:** 2026-11-27 · **Module:** 4
 - **Severity:** major (a written finding contradicted by this project's own measurement)
-- **Location:** `docs/11_ALGORITHM_CARD_DL.md` section 6.2, notebook `3.4_automl_v0.4_deep_learning.ipynb` section 4
+- **Location:** `docs/11_ALGORITHM_CARD_DL.md` section 6.3, notebook `3.4_automl_v0.4_deep_learning.ipynb` section 4
 - **Related prompt:** P-4
 
 **What the AI produced**
@@ -395,7 +395,7 @@ report, because a map scored on the rows that fitted it measures nothing.
 
 **Fix applied**
 
-Section 6.2 now reports the measurement, names which half of the citation held,
+Section 6.3 now reports the measurement, names which half of the citation held,
 and attributes the shared component to L1.2 rather than to the architecture. It
 also records the consequence for the project's own default: isotonic reaches
 ~0.000 ECE but costs 0.0022–0.0029 AP through its ties, so
@@ -411,7 +411,7 @@ reorder a ranking.
 > data.
 
 **Verification status**
-> The full suite passes (150 tests). The numbers in section 6.2 are reproduced by
+> The full suite passes (150 tests). The numbers in section 6.3 are reproduced by
 > notebook 3.4 section 4, which computes them from the recorded predictions.
 > Status: drafted with AI assistance; measured, corrected and accepted by A on 2026-11-27.
 
