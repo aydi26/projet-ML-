@@ -195,11 +195,14 @@ seed's interval excluding zero (0/3). It clears \texttt{grade} in 3 of 3 seeds
 but not \texttt{int\_rate}, where the difference changes sign across seeds
 ($+$0.0010, $-$0.0009, $-$0.0017) --- which is the definition of no detectable
 effect. The two means agreeing to five decimals is a coincidence and nothing is
-built on it; what is not a coincidence is the \emph{spread}. v0.1's three seeds
-span $1.6\times10^{-5}$ and v0.4's span $2.7\times10^{-3}$, about 170 times
-wider, because a convex objective reaches the same optimum from any
-initialisation and a 15-epoch neural fit does not. Equal average precision here
-does not mean equal reliability.
+built on it; what is not a coincidence is the \emph{spread}. v0.4's three seeds
+run \vfourLo--\vfourHi, a span of $2.7\times10^{-3}$, against
+$1.6\times10^{-5}$ for v0.1 --- about 170 times wider, because a convex
+objective reaches the same optimum from any initialisation and a 15-epoch neural
+fit does not. The stopping epoch itself moved 7, 1, 6 across the three seeds on
+identical hyperparameters. Equal average precision here does not mean equal
+reliability, and for a model that would be refitted on each new vintage that is
+the more operationally relevant difference.
 
 \textbf{The feature allowlist costs more than any model choice.} On the
 approved set no version beats \texttt{grade} at all (\texttt{docs/10} L2.1), and
