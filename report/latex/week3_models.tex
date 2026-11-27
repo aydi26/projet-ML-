@@ -218,9 +218,30 @@ FT-Transformer did not win, not that the architecture cannot.
 \textbf{The expectation was pre-registered.} \texttt{docs/11} §4.3, written
 before the run finished, predicted v0.4 between v0.1 and v0.2, losing to
 LightGBM, with about one chance in four of beating it --- and stated what would
-change that reading. Step 3.8 does not require the new algorithm to win;
-predicting the loss in advance is what turns a negative result into evidence
-rather than an excuse.
+change that reading. It landed where it was predicted to. Step 3.8 does not
+require the new algorithm to win; predicting the loss in advance is what turns a
+negative result into evidence rather than an excuse.
+
+\textbf{And the premise of the version is refuted, which is the more useful
+result.} v0.4 was chosen to be the member that \emph{errs elsewhere}. It is not.
+Of the riskiest decile each model flags, v0.4 and LightGBM share 75.1\,\%
+against a 10\,\% chance level --- and v0.4 overlaps the \emph{linear} model
+more, at 79.0\,\%, than the tree it was meant to differ from. Where the two
+disagree, the loans v0.4 adds default at 23.9\,\% and the ones LightGBM adds at
+30.1\,\%: it errs \emph{worse}, not elsewhere. No rank-average of the two beats
+LightGBM alone at any weight. Three families with very different inductive
+biases land within 0.012 AP of each other and flag substantially the same
+loans, which says the ceiling is in the signal available at origination rather
+than in the capacity applied to it --- the same conclusion the feature-set
+comparison reaches from the other direction.
+
+\textbf{One caveat on how that was measured}, because the obvious statistic
+misleads. Residual correlation on a 15\,\%-prevalence target has a floor of
+about 0.96: shuffling two prediction vectors so they are genuinely independent
+still yields 0.957--0.962, because $y - p$ is dominated by $y$. So L3.1's
+0.995--0.9996 overstates agreement, and this report quotes decile overlap and
+disagreement default rates instead, which carry no such floor. Recorded as
+L4.6 and raised with Module 3.
 
 % ============================================================================
 \section{Overfitting, underfitting and imbalance}

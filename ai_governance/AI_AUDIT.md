@@ -344,6 +344,79 @@ The selector now applies this allowlist only to the Lending Club schema; generic
 
 ---
 
+### A-6 — **A** · A cited paper's claim was stated as our finding, in the wrong direction
+
+- **Author:** A (drafted with AI assistance; reviewed and accepted by A on 2026-11-27) · **Date:** 2026-11-27 · **Module:** 4
+- **Severity:** major (a written finding contradicted by this project's own measurement)
+- **Location:** `docs/11_ALGORITHM_CARD_DL.md` section 6.2, notebook `3.4_automl_v0.4_deep_learning.ipynb` section 4
+- **Related prompt:** P-4
+
+**What the AI produced**
+
+Not code — prose, drafted as the calibration section before the calibration was
+measured:
+
+> "Neural networks are systematically over-confident (Guo et al., ICML 2017), so
+> the correction is expected rather than optional."
+
+**Why it is wrong — root cause**
+
+The citation is real and the claim is a fair summary of it. The failure is that
+it was written as though it described *our* model. It did not: v0.4's mean
+predicted probability is **0.1203** against **0.1512** observed — it is
+**under**-confident, the opposite direction. The root cause is a reference used
+as a substitute for a measurement. It is the same failure as A-4 one level up:
+A-4 wrote an architecture from recollection of a paper, A-6 wrote a *result*
+from recollection of a paper.
+
+Worse, the sentence would have been *locally* defensible — v0.4 really is the
+worst-calibrated of the three models (ECE 0.0309 against ~0.012) — so the
+paragraph would have read as confirmed by the data while getting the mechanism
+backwards.
+
+**How we detected it**
+
+By measuring before writing the number in, and by scoring the *other two* models
+on the same rows. v0.4 alone cannot distinguish "neural networks are
+miscalibrated" from "every model here is miscalibrated": LightGBM (0.1402) and
+logreg (0.1403) under-predict too. The shared part is the training block's
+13.25 % default rate against validation's 15.12 % — the prevalence shift of
+L1.2 — not the architecture.
+
+**Measured impact**
+
+The claim as drafted: over-confidence, attributed to the architecture, citing
+Guo et al. The claim as measured: under-confidence of 0.0309 ECE, of which the
+part shared with two non-neural models is a prevalence shift and only the excess
+over their ~0.012 is architectural. A second error was caught in the same pass:
+the first draft fitted the calibrator on validation and scored ECE on
+validation. Cross-fitting over 5 stratified folds is what the numbers now
+report, because a map scored on the rows that fitted it measures nothing.
+
+**Fix applied**
+
+Section 6.2 now reports the measurement, names which half of the citation held,
+and attributes the shared component to L1.2 rather than to the architecture. It
+also records the consequence for the project's own default: isotonic reaches
+~0.000 ECE but costs 0.0022–0.0029 AP through its ties, so
+`src/evaluation/calibration.py` stays on strictly-monotone sigmoid, which cannot
+reorder a ranking.
+
+**Regression guard**
+
+> `tests/test_metrics.py` already pins the property the section turns on — that
+> a strictly monotone calibrator leaves a ranking metric unchanged while
+> isotonic can move it. The prose failure has no unit test; the guard is the
+> habit the entry records, that a claim about this data must come from this
+> data.
+
+**Verification status**
+> The full suite passes (150 tests). The numbers in section 6.2 are reproduced by
+> notebook 3.4 section 4, which computes them from the recorded predictions.
+> Status: drafted with AI assistance; measured, corrected and accepted by A on 2026-11-27.
+
+---
+
 ## Summary table
 
 Fill this in as entries are added; it is what a grader reads first.
@@ -355,6 +428,7 @@ Fill this in as entries are added; it is what a grader reads first.
 | A-2 | | C | | | |
 | A-3 | Fold scores over different windows made the ensemble look better | R | major | stacking +0.0042 on folds as printed (3 vs 4 windows) -> +0.0014 on matched windows; validation -0.0014 [-0.0022, -0.0007] | `test_leaderboard_shows_how_many_folds_each_cv_mean_covers` |
 | A-4 | AI-drafted architecture departed from the paper it cites | A | major | GELU instead of ReGLU, uniform pre-norm instead of the paper's first-layer removal, weight decay on every parameter -> all three corrected; 0.2501 -> 0.2486, i.e. noise, and kept for fidelity rather than for score | `test_the_first_block_drops_the_attention_normalisation` |
+| A-6 | A cited paper's claim was written as our finding, in the wrong direction | A | major | drafted "neural networks are systematically over-confident (Guo et al.)" -> measured under-confidence (mean predicted 0.1203 vs 0.1512 observed), shared with LightGBM and logreg, so attributable to the L1.2 prevalence shift and not the architecture; calibrators also moved from in-sample to 5-fold cross-fitted | `tests/test_metrics.py` (monotone vs isotonic effect on ranking) |
 
 ---
 
