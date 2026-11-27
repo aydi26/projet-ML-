@@ -504,7 +504,7 @@ So the two sides agree: moving from the approved allowlist to the extended one
 is worth about 0.04 AP with the *same* algorithm, while every model choice
 inside either set is worth under 0.014. **Buy features, not capacity.**
 
-### 6.1b On the test block, scored once
+### 6.2 On the test block, scored once
 
 Everything above is validation. The test block (161,997 loans, 2015-H2, chance
 0.1470) was scored once by `scripts/run_final_test.py --confirm`, after all of
@@ -531,7 +531,7 @@ card, and it is not evidence that v0.4 improved — **every** score rises on the
 test block, including the lender's own untrained `grade` column (lift
 1.527× → 1.570×), because 2015-H2 is a more separable population than 2015-H1.
 
-### 6.2 Calibration
+### 6.3 Calibration
 
 The expectation going in was Guo et al. (ICML 2017): modern neural networks are
 systematically **over**-confident, so a correction is expected rather than

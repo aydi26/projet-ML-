@@ -162,7 +162,7 @@ Update as you go. An honest, slightly uneven table beats a suspiciously perfect 
 | O | 1 | 8 | | | Cohort construction and filter audit; data dictionary with point-in-time review; data-quality report; preprocessing rationale and allowlist-based feature selection; notebooks 1.1, 2.1, 2.2; Module 1 figures and report sections (Business Scope, Data description) |
 | C | 2 | | | | |
 | R | 3 | | | | |
-| A | 4 | | | | |
+| A | 4 | 31 | #23 (self-review; R reviews A per §2) | ~30 | Repository scaffolding; `src/evaluation/*` (metrics, calibration, diagnostics) and `src/utils/plotting.py`; FT-Transformer from scratch in `src/models/deep.py` + `src/automl/v0_4.py`; the v0.4 run (4 runs × 2 feature sets) and `docs/11_ALGORITHM_CARD_DL.md`; `docs/10` v0.4 section (L4.1–L4.8); the single test scoring via `scripts/run_final_test.py` and its validation rehearsals; `scripts/report_figures.py` and `scripts/report_numbers.py`; notebooks 3.4, 4.1, 4.2; the week-1, week-2, week-3 and week-4 deliverables; report sections Results and Discussion; the 2026-11-25 audit of modules 1–2; governance entries P-4, A-4, A-6 |
 
 ---
 
@@ -203,9 +203,18 @@ git push -u origin module-1-data-audit
 |---|---|---:|---|
 | O | Khadraouix | 9 | `docs/00`–`03`, `src/data/*`, `src/features/*`, notebooks 1.1 / 2.1 / 2.2, `src/utils/plotting.py`, P-1 and A-5 |
 | C | Clement Samson / clementsmsn92 | 7 (3 with content) | `docs/04`, `docs/05`, `src/validation/*`, `src/models/baseline.py`, `tests/test_{baseline,splits,leakage}.py` |
-| A | aydi26 | 4 | scaffolding, `src/evaluation/*`, `docs/11`, the week-1 specification, the 2026-11-25 audit |
-| R | Kuete Tiomela Richard | 2 (merge-only) | none yet — module 3 has not started |
+| A | aydi26 | 41 | scaffolding; `src/evaluation/*`, `src/utils/plotting.py`, `src/models/deep.py`, `src/automl/v0_4.py`; `docs/11` and the v0.4 half of `docs/10`; the single test scoring and the report scripts; notebooks 3.4 / 4.1 / 4.2; the four weekly deliverables and the report's Results and Discussion; the 2026-11-25 audit; P-4, A-4, A-6 |
+| R | Kuete Tiomela Richard / richardghostr | 29 | module 3 complete: `src/automl/{pipeline,v0_1,v0_2,v0_3}.py`, `src/models/{classical,ensemble}.py`, `src/utils/io.py`, `docs/07`, the v0.1–v0.3 sections of `docs/10`; P-3, A-3 |
 
-An honest, slightly uneven table beats a suspiciously perfect one: R's module
-depends on modules 1 and 2 being stable, which is what the 2026-11-25 audit was
-for. R still owes one PROMPT_LOG entry and one AI_AUDIT finding, as do C and A.
+An honest, slightly uneven table beats a suspiciously perfect one, and this one
+is uneven: A carries roughly as many commits as the other three together,
+partly because module 4 scores last and partly because the 2026-11-25 audit and
+the four weekly write-ups landed there.
+
+**Governance entries, as of 2026-11-27.** O has P-1, P-5, A-1 and A-5; R has
+P-3 and A-3; A has P-4, A-4 and A-6. **C still owes both** — P-2 and A-2 are
+still TODO stubs, and the anti-penalty checklist in §4 prices each missing
+entry at $-2$. That is the one outstanding item in this table.
+
+*R's and C's own rows are theirs to expand; the summaries above are read from
+the merged PRs and the files' owner headers, not written on their behalf.*
