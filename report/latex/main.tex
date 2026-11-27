@@ -85,8 +85,9 @@ profit and do not fix a deployment threshold from these data. Instead the
 primary metric is \textbf{average precision} (area under the
 precision--recall curve), which focuses on how well the rarer positive class is
 retrieved and whose chance level equals the positive rate
-(Section~\ref{sec:metrics}). Threshold-dependent metrics are reported at a
-threshold chosen on validation data only.
+(Section~\ref{sec:metrics}). No decision threshold is selected: without a
+cost ratio none can be justified, and no threshold-dependent metric is used
+to choose between models.
 
 \subsection{Link to the Data \& AI specialisation}
 Credit risk is the applied terrain; the subject of the project is the
@@ -358,11 +359,12 @@ accuracy is not used as a selection metric. The chance level of the primary
 metric, average precision, equals the positive rate (0.159), and every model is
 compared against that reference. The imbalance is moderate, not extreme, so we
 keep the original class distribution and do not resample during
-preprocessing. Class weighting and a decision threshold selected on validation
-data are compared under the frozen protocol. If over- or undersampling (for
-example SMOTE \citep{chawla2002smote}) is tested, it is placed inside the
-training-fold pipeline and is never applied before the split, so that
-synthetic points cannot cross fold boundaries. Validation and test sets keep
+preprocessing. Class weighting was not applied in any family and no
+decision threshold was selected (Section~\ref{sec:metrics}). Over- or
+undersampling (for example SMOTE \citep{chawla2002smote}) was not run
+either; had it been, it would have had to sit inside the training-fold
+pipeline, never before the split, so that synthetic points cannot cross
+fold boundaries. Validation and test sets keep
 their natural class distribution.
 
 \subsubsection{Outliers}
@@ -691,13 +693,17 @@ model from a fixed-\(C\) logistic regression to a transformer lands between
 to within 0.0013, the constraint is the information in the features, not the
 flexibility of the fit.
 
-\textbf{Imbalance handling changed nothing, and we stopped doing it.} At
+\textbf{Imbalance was handled in the metric, not in the training.} At
 14.7--15.1\,\% positives the problem is moderately, not severely, imbalanced.
-Class weighting and resampling were tested in v0.1 and discarded: they left the
-ranking metric unchanged --- they rescale the decision threshold, and average
-precision integrates over all thresholds --- while measurably distorting the
-predicted probabilities, which the Brier and ECE columns above would have paid
-for. The imbalance is instead handled where it belongs: by choosing a metric
+Class weighting and resampling were excluded before any run, by reasoning
+rather than by measurement:
+\begin{itemize}[leftmargin=*]
+  \item Reweighting moves the intercept, so it shifts every predicted
+  probability, which the Brier and ECE columns above read.
+  \item What it chiefly changes is where a 0.5 cut falls, and average
+  precision integrates over every threshold.
+\end{itemize}
+Neither was run, so their effect on the ranking is not measured here. The imbalance is instead handled where it belongs: by choosing a metric
 whose chance level is the prevalence, and by reporting that chance level
 everywhere.
 
@@ -746,16 +752,31 @@ operating threshold, the primary metric decides and v0.2 is the final model. A
 deployment that needed probabilities for pricing rather than an ordering would
 have grounds to prefer v0.3.
 
-\textbf{Comparison with published benchmarks} is deliberately not claimed here.
-\texttt{docs/06\_SOTA\_BENCHMARKS.md} is Module 2's deliverable and its
-benchmark table is not yet populated; quoting literature figures from memory is
-precisely the failure mode recorded as \textbf{A-4} and \textbf{A-6} in
-\texttt{ai\_governance/AI\_AUDIT.md}. What can be said without a citation is
-that published Lending Club results vary enormously with cohort, label
-definition and whether post-origination fields are used, so any such comparison
-would be indicative at best --- our own approved-versus-extended gap of 0.04 AP,
-produced by the feature list alone, is larger than most differences reported
-between methods.
+\textbf{Comparison with published benchmarks.} Three sources were checked
+against their full text (\texttt{docs/06\_SOTA\_BENCHMARKS.md}). None
+gives a number comparable to ours:
+\begin{itemize}[leftmargin=*]
+  \item \citet{lessmann2015credit} benchmark 41 classifiers on eight
+  retail credit datasets. They report mean ROC-AUC ranks under random
+  folds: 16.2 for a neural network, 20.1 for logistic regression.
+  \item \citet{cui2022lendingclub} use Lending Club, but a different
+  2007--2016 cohort of 396{,}030 loans. They use a stratified random split
+  and no point-in-time audit, and report ROC-AUC 0.7034 for a neural
+  network without oversampling.
+  \item \citet{zhang2025loandefault} report ROC-AUC 0.9714 for XGBoost, on
+  synthetic loan data under a random 80/20 split.
+\end{itemize}
+None of the three reports average precision, and none holds out later
+vintages. Their figures are context, not a bar for this report:
+\begin{itemize}[leftmargin=*]
+  \item The 0.97 is a property of a constructed dataset, not evidence that
+  real loans can be ranked that well.
+  \item A random split mixes vintages, which our drift analysis
+  (Section~\ref{sec:data}) shows is optimistic for this platform.
+  \item Our own approved-versus-extended gap of 0.04 AP comes from the
+  feature list alone. It is a reminder that cohort and features move these
+  numbers more than the choice of method.
+\end{itemize}
 
 \begin{figure}[htbp]
   \centering
@@ -802,12 +823,12 @@ stronger, so they cannot have inflated its result.
 
 \textbf{Overfitting.} Measured as the gap in lift, not in raw average
 precision, for the reason given in Section~\ref{sec:metrics}. LightGBM carries
-by far the largest gap (0.260) and still wins; the depth and leaf-count ranges
-were bounded in the search space and early stopping on the fold score was used
-rather than a fixed iteration count. What failed: nothing was \emph{fixed} by
-further regularisation --- widening the regularisation range did not close the
-gap without also costing validation performance, so the gap is reported rather
-than tuned away.
+by far the largest gap (0.260) and still wins. Its capacity is controlled by
+bounded search ranges: 8--256 leaves, a minimum leaf size of 20--2{,}000 rows,
+and the learning rate searched jointly with the number of trees. There is no
+early stopping, because it would need a third temporal split inside each
+fold. No regularisation beyond these ranges was tried, so the gap is
+reported rather than tuned away.
 
 \textbf{Underfitting.} Visible only on the approved feature set, where five
 models spanning a fixed-$C$ logistic regression to a transformer agree within
@@ -816,9 +837,9 @@ capacity --- v0.4 is the proof that capacity does not help there --- but the
 extended feature set, which is worth 0.04 AP with the same algorithm.
 
 \textbf{Class imbalance.} At 14.7--15.1\,\% positives, moderate rather than
-severe. Class weighting and resampling were tried in v0.1 and discarded: they
-left the ranking unchanged while distorting the probabilities. What we kept is
-metric-level handling --- average precision against an explicit chance level
+severe. Class weighting and resampling were excluded by reasoning, not tried:
+reweighting distorts the probabilities, and the ranking metric integrates over
+every threshold. What we kept is metric-level handling --- average precision against an explicit chance level
 equal to the prevalence, reported for every block because the prevalence
 differs between them.
 
@@ -985,7 +1006,7 @@ the cheapest thing to do and the least likely to matter.
 
 Generative AI was used as an engineering accelerator, not as an autonomous
 analyst. The constrained prompts behind each high-stakes decision are logged in
-\texttt{ai\_governance/PROMPT\_LOG.md}; six substantive flaws caught in
+\texttt{ai\_governance/PROMPT\_LOG.md}; seven substantive flaws caught in
 AI-generated logic, with root causes and verified fixes, are documented in
 \texttt{ai\_governance/AI\_AUDIT.md}; module ownership is recorded in
 \texttt{ai\_governance/CONTRIBUTIONS.md}. Every statistical claim in this report

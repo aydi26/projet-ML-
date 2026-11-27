@@ -56,7 +56,7 @@ across standard algorithms, hyperparameter optimisation.
 |---|---|
 | Data preparation | Module 1's cohort and Module 2's out-of-time split, unchanged; the test block is dropped at load (`load_experiment_data`). Inside each fitted pipeline: median imputation with missingness indicators, standard scaling for the linear families only, one-hot encoding with unknown levels ignored |
 | Feature engineering | Two feature sets: Module 1's six **approved** fields (headline) and the 21-field **extended** week-2 sensitivity set (not yet signed off by Module 1). `DropCorrelatedColumns` (\|r\| ≥ 0.999 and constants, decided per training fold) removes the duplicated FICO columns |
-| Model selection | L2 logistic regression, CART decision tree, linear SVM with Platt calibration. Excluded with reasons in `src/models/classical.py`: linear regression (not a probability), kernel SVM (quadratic in 306k rows), L1 penalties (measured 30–49 s per fit for no AP gain), class weighting (distorts probabilities, no ranking gain) |
+| Model selection | L2 logistic regression, CART decision tree, linear SVM with Platt calibration. Excluded with reasons in `src/models/classical.py`: linear regression (not a probability), kernel SVM (quadratic in 306k rows), L1 penalties (measured 30–49 s per fit for no AP gain), class weighting (distorts probabilities; excluded by reasoning, its ranking effect was not measured) |
 | Hyperparameter optimisation | Optuna TPE, 30 trials per family, objective = mean AP over the four rolling-origin folds of the training block, no pruning; winner refitted on the whole training block and scored once on validation; seeds 42, 43, 44 |
 
 ### Measured performance
