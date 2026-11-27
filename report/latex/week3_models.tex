@@ -1,0 +1,290 @@
+% ---------------------------------------------------------------------------
+% ML-2026 — Week 3 deliverable: Model Development and Experiments
+% ESILV — Machine Learning 2026 — N. Mellouli
+%
+% Compile:  tectonic week3_models.tex
+%
+% The v0.4 figures live in the macros below so that filling them when the run
+% lands is one edit, not a search through the prose.
+% ---------------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+\captionsetup{font=small, labelfont=bf}
+\setlist[itemize]{leftmargin=1.3em, itemsep=1.5pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=1.5pt, topsep=3pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0.9em}{0.4em}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\parskip}{0.34em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{10em}
+
+% --- v0.4 numbers, filled from experiments/results/v0_4__summary-extended ---
+\newcommand{\vfourAP}{PENDING}
+\newcommand{\vfourLo}{PENDING}
+\newcommand{\vfourHi}{PENDING}
+\newcommand{\vfourVsTwo}{PENDING}
+\newcommand{\vfourWins}{PENDING}
+
+\newenvironment{keypoint}
+  {\par\smallskip\noindent\hrule\medskip\itshape\small}
+  {\par\medskip\noindent\hrule\smallskip}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Model Development and Experiments\par}
+  \vspace{0.3em}
+  {\large Predicting Consumer-Loan Default at Origination --- Week 3\par}
+  \vspace{0.8em}
+  {\normalsize Clément \quad$\cdot$\quad Richard \quad$\cdot$\quad Oussama \quad$\cdot$\quad Adrian\par}
+  \vspace{0.3em}
+  {\small Major: Data \& Artificial Intelligence\\
+   ESILV --- Machine Learning 2026 --- N.~Mellouli\par}
+\end{center}
+\vspace{0.4em}
+\hrule
+\vspace{0.7em}
+
+{\small\textbf{Artefacts.} Four AutoML versions in \texttt{src/automl/}, run by
+\texttt{python scripts/run\_automl.py -{}-version v0\_x -{}-trials 30}. One
+config per run committed under \texttt{experiments/configs/}; metrics,
+per-seed predictions and the per-version summaries in
+\texttt{experiments/results/}. Limitations: \texttt{docs/10\_LIMITATIONS\_LOG.md}.
+Out-of-course algorithm: \texttt{docs/11\_ALGORITHM\_CARD\_DL.md}.}
+
+% ============================================================================
+\section{What was built, and why each version exists}
+
+The rule the project set itself is that no version is written without a
+\emph{measured} limitation of the previous one. The chain is recorded in
+\texttt{docs/10} and is the backbone of this report.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Version & Models & The measured limitation that motivated it\\
+\midrule
+v0.1 & logistic regression, decision tree, linear SVM & --- (the first standard pass) \\
+v0.2 & random forest, LightGBM & \textbf{L1.1/L1.2}: the single tree loses to the linear model; variance, not bias, is what costs it \\
+v0.3 & average, stacking & \textbf{L2.4}: the strong models agree at rank correlation 0.91--0.965, so whether combining helps is an open question only a measurement answers \\
+v0.4 & FT-Transformer & \textbf{L3.1}: the members make the \emph{same errors} (out-of-fold error correlation 0.995--0.9996), so there was nothing for a combination to cancel. A member that errs elsewhere is the only thing that changes that, and a fourth tree would not be it \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two of the guidelines' named families are deliberately absent, and the reason
+is in \texttt{src/models/classical.py} rather than left to inference. Linear
+\emph{regression} is excluded because least squares on a 0/1 target produces
+scores outside $[0,1]$, and every model here must emit a probability for the
+average-precision ranking and the calibration metrics. Kernel SVM is excluded
+because it scales at least quadratically in rows, which is infeasible on
+306{,}462 training loans; the linear SVM is the SVM that fits the budget.
+
+% ============================================================================
+\section{Experimental methodology}
+
+The comparison is the deliverable, so the protocol is fixed before any model is
+fitted and is identical across versions (\texttt{docs/07} §2.1).
+
+\begin{itemize}
+  \item \textbf{Equal budget.} 30 Optuna trials per model, every version. The
+        one place this strains is v0.4, where a single full fit costs about
+        240\,s per epoch against 1.8\,s for an entire LightGBM fit. The trial
+        \emph{count} is kept and the cost of a trial is cut instead, in three
+        declared ways (§4). All three make v0.4's search weaker, never
+        stronger.
+  \item \textbf{Forward-chained folds.} Four rolling-origin windows inside the
+        training block, twelve warm-up months and a fixed six-month validation
+        window. \texttt{rolling\_origin\_folds} refuses a frame that has not
+        been split, because an untagged frame let the last fold validate on
+        held-out vintages.
+  \item \textbf{Three seeds} (42, 43, 44), fixed before any result was seen.
+  \item \textbf{Paired bootstrap on the difference}, 1{,}000 resamples, on the
+        same validation rows. Two overlapping individual intervals are not the
+        test: only the interval on the difference answers the question.
+  \item \textbf{The test block is untouched} by everything in this document.
+        It is scored once, in week 4.
+\end{itemize}
+
+\textbf{Two feature sets, reported together.} \emph{Approved} is Module 1's
+point-in-time allowlist: five fields, of which three are the same FICO number,
+so roughly two independent signals. \emph{Extended} adds the origination-time
+bureau fields whose Lending Club definitions place them at the credit pull.
+Extended carries the headline; approved is reported because it is the set that
+has been signed off, and because the gap between them is itself a result.
+
+% ============================================================================
+\section{Results}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{w4_fig01_model_comparison_extended.png}
+\caption{Validation average precision, extended features, mean over three
+seeds. Error bars are the seed spread. The orange bars are not models: they are
+the lender's own grade and interest rate, included because beating chance is
+not the bar that matters here.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model (validation, extended) & Avg.\ precision & vs baseline & vs \texttt{grade} & Seeds won \\
+\midrule
+Chance (block prevalence)        & 0.1512 & --- & --- & --- \\
+Baseline (week 2, approved)      & 0.2095 & --- & $-$0.021 & 0/3 \\
+v0.1 logistic regression         & 0.2512 & $+$0.0416 & $+$0.0203 & 3/3 \\
+v0.1 linear SVM                  & 0.2506 & $+$0.0411 & $+$0.0197 & 3/3 \\
+v0.1 decision tree               & 0.2304 & $+$0.0209 & $-$0.0005 & 0/3 \\
+v0.2 random forest               & 0.2566 & $+$0.0471 & $+$0.0257 & 3/3 \\
+\textbf{v0.2 LightGBM}           & \textbf{0.2629} & $+$0.0533 & $+$0.0320 & 3/3 \\
+v0.3 stacking                    & 0.2617 & $+$0.0521 & $+$0.0307 & 3/3 \\
+v0.3 average                     & 0.2598 & $+$0.0502 & $+$0.0289 & 3/3 \\
+v0.4 FT-Transformer              & \vfourAP & \vfourVsTwo & --- & \vfourWins \\
+\midrule
+Lending Club \texttt{grade}      & 0.2309 & --- & --- & --- \\
+Lending Club \texttt{int\_rate}  & 0.2517 & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three readings, in order of how much they matter.
+
+\textbf{The bar was never chance.} Every model here beats a random ranking by a
+wide margin, and that fact is uninformative. The bar is the lender's own
+assessment: \texttt{grade} at 0.2309 and \texttt{int\_rate} at 0.2517, both
+available at origination and both free. Only from v0.2 onwards does a model
+clear the interest rate, and it clears it by 0.011.
+
+\textbf{The ensemble did not help, and the reason is measured.} v0.3 stacking
+scores 0.2617 against LightGBM's 0.2629 --- below the single model it
+combines, with the paired interval on the difference excluding zero in
+LightGBM's favour. \texttt{docs/10} L3.1 gives the mechanism: the members'
+out-of-fold errors correlate at 0.995 to 0.9996, so there is almost nothing for
+a combination to cancel. L3.2 adds the second half: the stacker is fitted on
+windows where the members look alike and applied where they do not, so it
+under-weights LightGBM. This is a negative result reported as a result, not
+buried: an ensemble that is tuned until it wins would have been the
+methodological failure.
+
+\textbf{The feature allowlist costs more than any model choice.} On the
+approved set no version beats \texttt{grade} at all (\texttt{docs/10} L2.1), and
+the whole v0.1\,$\rightarrow$\,v0.2 gain there is $+$0.0009. The difference
+between the two feature sets is larger than the difference between the best and
+worst model within either. The binding constraint on this project is what
+Module 1 has signed off, not capacity.
+
+% ============================================================================
+\section{The out-of-course algorithm, and its budget}
+
+v0.4 is an FT-Transformer (Gorishniy et al., NeurIPS 2021), implemented from
+scratch in PyTorch --- feature tokenizer, pre-norm transformer blocks, head on
+the \texttt{[CLS]} token --- rather than called from a package, because the
+owner has to be able to defend every line. Full description, the paper's own
+claims and the hyperparameter justification: \texttt{docs/11}.
+
+Its budget is where the equal-budget rule strains, and the deviations are
+declared rather than discovered:
+
+\begin{enumerate}
+  \item a trial fits on a 40{,}000-row subsample of the training window;
+  \item a trial runs at most 4 epochs, against 15 for the refit;
+  \item a trial is scored on one forward-chained window, not four;
+  \item the search runs once per feature set and the later seeds reuse its
+        configuration.
+\end{enumerate}
+
+Each of the four gives v0.4 \emph{less} than the other versions get, so none of
+them can inflate its result. They are recorded as L4.1--L4.4, and they bound
+the conclusion: a negative result for v0.4 means \emph{this budget of}
+FT-Transformer did not win, not that the architecture cannot.
+
+\textbf{The expectation was pre-registered.} \texttt{docs/11} §4.3, written
+before the run finished, predicted v0.4 between v0.1 and v0.2, losing to
+LightGBM, with about one chance in four of beating it --- and stated what would
+change that reading. Step 3.8 does not require the new algorithm to win;
+predicting the loss in advance is what turns a negative result into evidence
+rather than an excuse.
+
+% ============================================================================
+\section{Overfitting, underfitting and imbalance}
+
+\textbf{First, a trap this project has already fallen into once.} Average
+precision is not comparable between training and validation here, because the
+two blocks have different prevalence --- 13.25\,\% against 15.12\,\%. Raw
+figures suggest LightGBM \emph{improves} out of time (0.2607 to 0.2629), which
+is an artefact. The quantity that compares is lift over each block's own chance
+level, and it tells the opposite story:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model (extended) & Train AP & Train lift & Valid AP & Valid lift \\
+\midrule
+v0.1 logistic regression & 0.2262 & 1.707$\times$ & 0.2512 & 1.661$\times$ \\
+v0.1 decision tree       & 0.2284 & 1.724$\times$ & 0.2304 & 1.523$\times$ \\
+v0.2 LightGBM            & 0.2607 & 1.968$\times$ & 0.2629 & 1.738$\times$ \\
+\textbf{v0.2 random forest} & \textbf{0.3936} & \textbf{2.971$\times$} & 0.2566 & 1.697$\times$ \\
+v0.3 stacking            & 0.2299 & 1.735$\times$ & 0.2617 & 1.730$\times$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Overfitting is visible in exactly one place, and it is not the winner.}
+The random forest reaches a training lift of 2.97$\times$ and delivers
+1.70$\times$ out of time --- it memorises, and still loses to the boosted
+trees. LightGBM gives up 0.23$\times$ between the blocks, the linear models
+about 0.05$\times$, and stacking almost nothing (1.735 to 1.730), which is what
+a combiner fitted on out-of-fold predictions should look like. The clean
+reading is that the training score is not a model-selection signal, and that
+the gap must be read in lift or not at all.
+
+\textbf{Underfitting is the real story of the approved feature set.} A model
+sitting near the chance floor on both blocks has not overfitted, it has learned
+nothing, and the response is the opposite one. On the approved set the whole
+family lands within 0.001 of each other, which is the signature of a ceiling
+imposed by the inputs rather than by the model
+(\texttt{src/evaluation/diagnostics.py::fit\_gap} encodes this reading
+explicitly so it is stated rather than implied).
+
+\textbf{Imbalance is handled in the metric, not in the data.} 14.03\,\%
+positives, 6.1 negatives per positive, 40{,}596 events in the training block.
+No resampling and no class weighting anywhere: both shift the intercept and
+distort the probabilities that calibration and the Brier score read, and
+changing it for one family would break the comparison. Average precision has
+its chance level at the prevalence of the block being scored, which is why
+every table above carries that floor.
+
+% ============================================================================
+\section{What this leaves for week 4}
+
+\begin{enumerate}
+  \item \textbf{One scoring of the test block}, over every frozen model at
+        once, with the selection fixed on validation beforehand.
+        \texttt{scripts/run\_final\_test.py} is the only code that reads it and
+        refuses to without \texttt{-{}-confirm}.
+  \item \textbf{Calibration of whichever model is final.} v0.3 already improves
+        expected calibration error over LightGBM (0.0094 against 0.0112) while
+        losing on ranking, so the choice may depend on whether the decision
+        needs a probability or an ordering.
+  \item \textbf{The honest conclusion.} If the intervals overlap, the answer is
+        ``no detectable difference at this sample size'', not a winner.
+\end{enumerate}
+
+\end{document}
