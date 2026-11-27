@@ -108,9 +108,14 @@ def _split_params(params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any
 
 def _fit_and_score(
     X_fit, y_fit, time_fit, X_score, y_score, *,
-    columns, params, seed, max_epochs, patience, metric,
+    columns, params, seed, max_epochs, patience, metric, verbose: bool = False,
 ):
-    """One fit at a stated budget, scored on rows the fit never saw."""
+    """One fit at a stated budget, scored on rows the fit never saw.
+
+    `verbose` is on for the refit and off for the 30 search trials: a refit on
+    the full training block runs for twenty minutes without printing anything
+    otherwise, which makes "still training" and "hung" look identical in a log.
+    """
     numeric, categorical = columns
     architecture, training = _split_params(params)
     model = deep.train(
@@ -123,6 +128,7 @@ def _fit_and_score(
         max_epochs=max_epochs,
         patience=patience,
         seed=seed,
+        verbose=verbose,
         **architecture,
         **training,
     )
@@ -229,29 +235,45 @@ def run(
     metric = _metric_fn("pr_auc")
     started = time.perf_counter()
 
-    if seed == SEEDS[0]:
+    # A recorded search is reused whatever the seed. Two reasons, and the
+    # second is the one that matters in practice:
+    #   * by design, the search runs once per feature set (module docstring);
+    #   * by necessity, a 50-minute search should not be repeated because a
+    #     refit was interrupted. The search is saved the moment it finishes,
+    #     so a restart costs only the fits that had not completed.
+    try:
+        record = load_results(_search_rid(feature_set, date))
+        recorded_trials = len(record["trials"])
+        if recorded_trials != n_trials:
+            # The record is keyed on feature set and date, not on the budget,
+            # so without this a `--trials 50` re-run would quietly reuse a
+            # 30-trial search and report 50 in its config.
+            raise ValueError(
+                f"The recorded search for {feature_set!r} on {date} has "
+                f"{recorded_trials} trials but {n_trials} were requested. Use a "
+                f"new --date to search again at the new budget, or pass "
+                f"--trials {recorded_trials} to reuse this one."
+            )
+        best_params = record["best_params"]
+        print(f"  [search] reusing the recorded seed-{record['search_seed']} search, "
+              f"{recorded_trials} trials "
+              f"(best window {record['window_score_metric']} {record['best_score']:.4f})")
+    except FileNotFoundError:
+        if seed != SEEDS[0]:
+            raise RuntimeError(
+                f"v0.4 reuses the search of seed {SEEDS[0]}; run that seed first "
+                f"for feature set {feature_set!r}."
+            ) from None
         best_params, record = search(
             X_train, y_train, train_time, cv=cv, n_trials=n_trials, seed=seed,
             columns=columns, feature_set=feature_set, date=date,
         )
-    else:
-        # Declared in the module docstring: the search is not repeated per seed.
-        try:
-            record = load_results(_search_rid(feature_set, date))
-        except FileNotFoundError as exc:
-            raise RuntimeError(
-                f"v0.4 reuses the search of seed {SEEDS[0]}; run that seed first "
-                f"for feature set {feature_set!r}."
-            ) from exc
-        best_params = record["best_params"]
-        print(f"  [search] reusing the seed-{record['search_seed']} search "
-              f"(best window {record['window_score_metric']} {record['best_score']:.4f})")
 
     print(f"  [refit ] full training block, <= {MAX_EPOCHS} epochs, params {best_params}")
     model, p_valid, valid_ap = _fit_and_score(
         X_train, y_train, train_time, X_valid, y_valid,
         columns=columns, params=best_params, seed=seed,
-        max_epochs=MAX_EPOCHS, patience=PATIENCE, metric=metric,
+        max_epochs=MAX_EPOCHS, patience=PATIENCE, metric=metric, verbose=True,
     )
     p_train = deep.predict_proba(model, X_train)
     point, lo, hi = bootstrap_ci(y_valid, p_valid, "pr_auc", n_boot=1000, seed=seed)

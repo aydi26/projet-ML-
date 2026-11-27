@@ -179,9 +179,30 @@ blocks, which is what the equations above state.
 Both corrections are `AI_AUDIT.md` entry **A-4**, with the measured effect.
 
 ### 3.3 Architecture diagram
-*TODO(A) — draw it. Figure: `report/figures/algorithm_diagram.png`. A diagram
-you drew yourself is also the fastest way to be ready for the defense question
-"explain your architecture without notes".*
+
+![v0.4 architecture](../report/figures/algorithm_diagram.png)
+
+Regenerate with `python scripts/report_figures.py --diagram`
+(`scripts/report_figures.py::figure_algorithm_diagram`).
+
+It is drawn from `src/models/deep.py`, **not** from the paper's figure, and the
+distinction matters here: a diagram copied from the paper would show the
+architecture we were supposed to have built rather than the one we built, which
+is precisely the error `AI_AUDIT.md` **A-4** records. The three orange
+annotations mark the places where the first draft and the citation disagreed,
+all three now resolved in the paper's favour:
+
+1. the feed-forward block uses **ReGLU**, not GELU;
+2. the **first** block omits the normalisation before attention;
+3. **AdamW decays the linear weights only** — never the tokenizer, the
+   normalisation parameters or the biases.
+
+Reading it in one sentence: every feature becomes its own vector, a learned
+`[CLS]` token is prepended, attention lets each feature be re-weighted as a
+function of every other, and the `[CLS]` row alone is read out as the
+probability. That is the whole architectural claim — an interaction is a shape
+the model represents directly, rather than something it must approximate by
+partitioning the feature space as a tree does.
 
 ### 3.4 Hyperparameters
 
@@ -351,29 +372,211 @@ victory is the methodological failure the brief sanctions.
 
 ## 6. Results and comparison
 
-⛔ **Blocked** — needs v0.1–v0.3.
+Per Step 3.8, against **both** the previous version and the baseline, at the
+equal budget fixed in `docs/07_EVALUATION_PROTOCOL.md` §2.1. Validation block,
+2015-H1, 120,790 loans, chance AP 0.1512. **The test block was not read for any
+number in this section.**
 
-Per Step 3.8, compare against **both** the previous version and the baseline, at
-the equal budget fixed in `docs/07_EVALUATION_PROTOCOL.md` §2.1.
+Seed 42 throughout for the secondary metrics, since those are not averaged;
+the primary metric also carries its mean over seeds 42/43/44.
 
-| Model | Primary [95 % CI] | Secondary | Brier / ECE | Train time |
-|---|---|---|---|---|
-| Baseline | | | | |
-| v0.3 | | | | |
-| **v0.4** | | | | |
+| Model | Primary: AP [95 % CI] | Mean over 3 seeds | ROC-AUC | Brier / ECE | Fit time |
+|---|---|---|---|---|---|
+| Baseline (week 2, **approved**) | 0.2095 [0.2055, 0.2139] | — (1 seed) | 0.6230 | 0.1257 / 0.0165 | 2 s |
+| v0.2 LightGBM (the model to beat) | 0.2627 [0.2572, 0.2681] | **0.2629** | 0.6814 | 0.1217 / 0.0112 | 407 s |
+| v0.3 stacking (previous version) | 0.2613 [0.2558, 0.2665] | 0.2617 | 0.6809 | 0.1217 / **0.0094** | 44 s |
+| **v0.4 FT-Transformer** | 0.2527 [0.2473, 0.2578] | **0.2512** | 0.6719 | 0.1234 / 0.0309 | 835 s |
 
-Use `src.evaluation.metrics.compare` for the interval on the **difference**, not
-two separate intervals: overlapping individual intervals do not imply the
-difference is insignificant, and non-overlapping ones are not required for it to
-be real.
+Note the Brier/ECE column disagrees with the AP column about who is best, and
+`compare` is the arbiter only of the ranking question. v0.3 is the
+best-calibrated model and the third-best ranker; v0.4 is the worst on both.
+
+The interval on the **difference**, from `src.evaluation.metrics.compare` on the
+same validation rows — not two separate intervals, because overlapping
+individual intervals do not imply the difference is insignificant and
+non-overlapping ones are not required for it to be real:
+
+| v0.4 vs | Mean difference | Per seed | Seeds beaten (interval excluding zero) |
+|---|---|---|---|
+| Baseline | **+0.0417** | +0.0432, +0.0413, +0.0405 | **3 / 3** |
+| Lending Club `grade` | **+0.0203** | +0.0218, +0.0200, +0.0191 | **3 / 3** |
+| Lending Club `int_rate` | −0.0005 | +0.0010, −0.0009, −0.0017 | 0 / 3 — **sign changes across seeds** |
+| v0.1 logreg | +0.0015 [−0.0004, +0.0034] (seed 42) | — | 0 / 3 — contains zero |
+| **v0.2 LightGBM** | **−0.0117** | −0.0100, −0.0117, −0.0133 | **0 / 3, every interval excluding zero** |
+
+**Verdict.** v0.4 beats the week-2 baseline and the lender's grade decisively,
+shows no detectable difference from the lender's interest rate or from v0.1's
+tuned logistic regression, and **loses to LightGBM in all three seeds with every
+interval excluding zero**. Step 3.8 does not require the out-of-course algorithm
+to win; it requires the comparison to be fair and reported. It is both.
+
+**One number that looks like a finding and is not.** v0.1's mean is 0.251193 and
+v0.4's is 0.251196. Nothing is built on that: it is a coincidence of averaging.
+What is real is the spread behind the means — v0.1's seeds span
+1.6 × 10⁻⁵ and v0.4's span 2.7 × 10⁻³, about **170× wider**, because a convex
+objective reaches the same optimum from any initialisation and a 15-epoch neural
+fit does not. The stopping epoch moved from 7 to 1 to 6 across the three seeds
+on identical hyperparameters. Equal average precision is not equal reliability,
+and for a model that would have to be re-fitted on new vintages that difference
+matters more than the 0.0117 it trails LightGBM by.
 
 ### 6.1 Reading of the result
-*TODO(A) — if `excludes_zero` is false, the conclusion is "no detectable
-difference at this sample size", not a winner.*
+
+**The pre-registered expectation in §4.3 was correct**, which is worth stating
+plainly because it was written down before the model ran: v0.4 would land
+between v0.1 and v0.2, lose to LightGBM, and had roughly a 1-in-4 chance of
+beating it. It landed at 0.2527 against v0.1's 0.2512 and v0.2's 0.2629, and
+lost to LightGBM by an interval that excludes zero. The forecast was committed
+in advance, so this reads as a test rather than as a story fitted afterwards.
+
+**Against the lender, the result splits.** v0.4 beats `grade` by +0.0218
+[+0.0174, +0.0262] — a real margin — but against `int_rate` the difference is
++0.0010 [−0.0038, +0.0058]. That interval contains zero, so the conclusion is
+**no detectable difference at this sample size**, not a narrow win. A
+seed-43 refit puts the same comparison at −0.0009 [−0.0055, +0.0033], on the
+other side of zero, which is the same conclusion seen from the other direction.
+
+#### The hypothesis that motivated this version is refuted
+
+v0.4 exists because of L3.1: v0.3's members erred identically (correlation
+0.995–0.9996), so the ensemble had nothing to cancel, and the stated remedy was
+"a member that errs elsewhere". A different mechanism — attention over feature
+tokens rather than axis-aligned splits — was the candidate. It is not that
+member, and three measurements say so.
+
+**First, a caveat on the measure itself, because without it the numbers are
+unreadable.** Residual correlation on a rare event is dominated by `y`: shuffling
+two prediction vectors so they are *genuinely independent* still yields a
+residual correlation of **0.957 to 0.962**. So the floor is not 0, it is ~0.96,
+and v0.4-vs-LightGBM at 0.9972 must be read against that floor rather than
+against zero. The comparison between pairs stays valid — every pair carries the
+same artefact — but the absolute figure overstates agreement badly, and this
+applies equally to the 0.995–0.9996 quoted in L3.1. Flagged for Module 3 in
+L4.6; not silently edited into their document.
+
+**Second, the interpretable version of the same question.** Of the riskiest
+decile each model flags (12,079 loans), v0.4 and LightGBM share **75.1 %**
+against a 10 % chance level. More tellingly, v0.4 overlaps the *linear* model at
+79.0 % — more than it overlaps the tree it was meant to differ from.
+
+**Third, and decisively: where they disagree, v0.4 is the one that is wrong.**
+
+| Of the 3,008 loans in one top decile but not the other | Default rate |
+|---|---|
+| Flagged by v0.4, missed by LightGBM | **23.9 %** |
+| Flagged by LightGBM, missed by v0.4 | **30.1 %** |
+
+That is not "errs elsewhere", it is "errs worse". And it predicts what blending
+does, which is the confirmation: every rank-average of the two scores *below*
+LightGBM alone, rising monotonically towards it as v0.4's weight falls — 0.2592
+at equal weight, 0.2610 at 0.3, 0.2616 at 0.2, against 0.2627 for LightGBM on
+its own. There is no weight at which v0.4 contributes.
+
+**What this says about the problem rather than the model.** Three model families
+with very different inductive biases — a linear scorecard, gradient-boosted
+trees, and attention over feature tokens — land within 0.012 AP of each other
+and flag substantially the same loans. The ceiling is in the signal available at
+origination, not in the capacity of the model applied to it.
+
+#### The approved feature set settles it
+
+L1.4 posed the test explicitly: *"if a higher-capacity family also stays at
+0.21, the cap is confirmed."* v0.4 is the highest-capacity model this project
+will build, and on Module 1's approved allowlist it scores **0.2096**.
+
+| On the approved set | AP | vs the week-2 baseline |
+|---|---|---|
+| Week-2 baseline (logreg, C = 1) | 0.2095 | — |
+| v0.1 tuned logreg | 0.2096 | +0.0000 |
+| v0.2 LightGBM | 0.2103 | +0.0008 |
+| v0.3 average | 0.2109 | +0.0014 |
+| **v0.4 FT-Transformer** | **0.2096** | **+0.0001 [−0.0013, +0.0014]** |
+| Lending Club `grade` | 0.2309 | +0.0214 |
+| Lending Club `int_rate` | 0.2517 | +0.0422 |
+
+Every version lies within 0.0014 of every other, and all of them lose to the
+lender's own grade by about 0.021. The transformer's early stopping fires at
+**epoch 0** — the holdout score peaks after the first pass and never improves
+again. Five fields, three of which are the same FICO number, give attention
+nothing to attend to.
+
+So the two sides agree: moving from the approved allowlist to the extended one
+is worth about 0.04 AP with the *same* algorithm, while every model choice
+inside either set is worth under 0.014. **Buy features, not capacity.**
+
+### 6.1b On the test block, scored once
+
+Everything above is validation. The test block (161,997 loans, 2015-H2, chance
+0.1470) was scored once by `scripts/run_final_test.py --confirm`, after all of
+it was frozen. v0.4's result there:
+
+| Comparison on test | Difference | Verdict |
+|---|---|---|
+| v0.4 AP | **0.2576** (lift 1.752×) | — |
+| vs week-2 baseline | +0.0502 [+0.0467, +0.0539] | beats it |
+| vs Lending Club `int_rate` | +0.0047 [+0.0004, +0.0088] | **barely** clears zero |
+| vs v0.2 LightGBM | **−0.0106** [−0.0126, −0.0085] | **loses**, as on validation |
+| vs v0.3 stacking | −0.0101 [−0.0121, −0.0083] | loses |
+
+The validation conclusion holds out of time: v0.4 loses to LightGBM by
+essentially the same margin (−0.0106 on test against −0.0117 on validation) and
+lands beside v0.1's logistic regression again (0.2576 against 0.2577, a third
+independent coincidence of the two).
+
+One difference from validation is worth flagging rather than claiming: against
+`int_rate`, v0.4 was indistinguishable on validation (+0.0010, interval
+containing zero) and clears zero on test by +0.0047 [+0.0004, +0.0088]. That
+lower bound is 4 ten-thousandths from zero. It is the weakest claim in this
+card, and it is not evidence that v0.4 improved — **every** score rises on the
+test block, including the lender's own untrained `grade` column (lift
+1.527× → 1.570×), because 2015-H2 is a more separable population than 2015-H1.
 
 ### 6.2 Calibration
-*TODO(A) — neural networks are systematically over-confident (Guo et al., 2017,
-ICML). Report Brier and ECE before and after correction, and note that a
-strictly monotone calibrator leaves AUC unchanged by construction. Be precise
-here: isotonic regression is only weakly monotone and introduces ties, so it can
-move AUC slightly — see `tests/test_metrics.py` for the demonstration.*
+
+The expectation going in was Guo et al. (ICML 2017): modern neural networks are
+systematically **over**-confident, so a correction is expected rather than
+optional. The first half of that held and the second half did not, so both are
+reported.
+
+Measured on validation, with every calibrator **cross-fitted over 5 stratified
+folds** — fitting a map on the same rows it is then scored on would make any
+calibrator look good:
+
+| Model | ECE raw | ECE Platt | ECE isotonic | Brier raw | AP raw | AP Platt | AP isotonic |
+|---|---|---|---|---|---|---|---|
+| **v0.4 FT-Transformer** | 0.0309 | 0.0129 | 0.0007 | 0.12341 | 0.2527 | 0.2526 | 0.2505 |
+| v0.2 LightGBM | 0.0112 | 0.0185 | 0.0003 | 0.12171 | 0.2627 | 0.2627 | 0.2598 |
+| v0.1 logreg | 0.0125 | 0.0183 | 0.0011 | 0.12267 | 0.2512 | 0.2511 | 0.2487 |
+
+**v0.4 is the worst-calibrated of the three**, by a factor of about 2.7 on ECE,
+and it is the only one the correction improves. That much matches the paper.
+
+**But its error is under-confidence, not over-confidence.** Mean predicted
+probability 0.1203 against 0.1512 observed. Guo et al. describe the opposite
+direction, so the citation does not explain this result and is not used to.
+
+The reason is visible once all three models are put side by side: LightGBM
+predicts 0.1402 and logreg 0.1403 on the same rows, also below 0.1512. **Every**
+model under-predicts, because all of them are fitted on a training block with
+13.25 % defaults and scored on a validation block with 15.12 %. That is the
+out-of-time prevalence shift of L1.2, not a property of neural networks. Only
+the *excess* of v0.4's ECE over the other two is attributable to the
+architecture.
+
+**Platt scaling helps v0.4 and hurts the other two** (0.0112 → 0.0185,
+0.0125 → 0.0183). A two-parameter logistic map cannot represent a prevalence
+shift, so on models that are already nearly calibrated it spends its two
+parameters and leaves them worse.
+
+**The choice of calibrator is a real trade-off, and the project's primary metric
+decides it.** Isotonic regression drives ECE to ~0.000 for all three models but
+costs 0.0022 AP on v0.4 and 0.0029 on LightGBM — because it is only *weakly*
+monotone and introduces ties, which a ranking metric feels. Platt is *strictly*
+monotone and leaves AP unchanged to four decimals (0.2527 → 0.2526, the
+remaining 1e-4 coming from the cross-fitting folds, not from the map).
+
+Since this project's primary metric is average precision and the deliverable is
+a ranking, `src/evaluation/calibration.py` defaults to **sigmoid**: it is the
+option that cannot reorder borrowers. A deployment that needed probabilities for
+a pricing decision rather than a ranking should choose isotonic and accept the
+0.003 AP, and that is a different deliverable than the one week 1 specified.

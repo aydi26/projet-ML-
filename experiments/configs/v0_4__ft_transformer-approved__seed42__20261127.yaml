@@ -1,0 +1,30 @@
+run_id: v0_4__ft_transformer-approved__seed42__20261127
+git:
+  commit: cb214a6891078636e1419d52d4dbd2135d203574
+  dirty: false
+version: v0_4
+model: ft_transformer
+feature_set: approved
+numeric:
+- annual_inc
+- fico_range_low
+- fico_range_high
+- fico_mean
+categorical:
+- home_ownership
+- purpose
+seed: 42
+n_trials: 30
+n_folds: 1
+metric: pr_auc
+best_params:
+  d_token: 64
+  n_blocks: 2
+  ffn_factor: 1.84057417332214
+  attention_dropout: 0.20358665609282725
+  ffn_dropout: 0.09404579612591617
+  residual_dropout: 0.00621755393679016
+  learning_rate: 0.00030031109626219466
+  weight_decay: 0.00045750734804464406
+  batch_size: 1024
+  n_heads: 4

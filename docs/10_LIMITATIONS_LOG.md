@@ -309,7 +309,27 @@ v0.2 LightGBM 0.0112.
 
 ## Version 0.4 — Out-of-course algorithm
 
-**Released:** *TODO* **Owner:** M4
+**Released:** 2026-11-27   **Owner:** M4 (A)
+**Configs:** `experiments/configs/v0_4__ft_transformer-extended__seed<42|43|44>__20261127.yaml`
+and `v0_4__ft_transformer-approved__seed42__20261127.yaml` (4 runs, clean tree
+on all four).
+
+**On the four runs recording three different commits** (`1a9fb0e` for extended
+seeds 42–43, `68f3007` for seed 44, `cb214a6` for approved): the tree was clean
+each time, and the modelling code is byte-identical across all of them —
+`git diff 1a9fb0e cb214a6 -- src/` is empty. The intervening commits touch
+documentation, governance, `.gitignore` and recorded results only. The runs are
+comparable; the commit field moved because the write-up was committed between
+refits, which is a workflow habit worth avoiding rather than a defect in the
+numbers.
+
+**Reproduce:** `python scripts/run_automl.py --version v0_4 --trials 30
+--seeds 42 43 44 --feature-sets extended --date 20261127`, then the same with
+`--seeds 42 --feature-sets approved`. Needs the recorded v0.1–v0.3 runs for the
+reference comparisons. Expect roughly 50 min for the search and 8–25 min per
+refit on 4 CPU threads. All validation numbers below are on the 2015-H1 block
+(120,790 loans, chance AP 0.1512); test-block figures are marked as such and
+come from the single scoring in `experiments/results/final_test__20261127.json`.
 
 Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 `docs/11_ALGORITHM_CARD_DL.md`.
@@ -319,16 +339,62 @@ Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 > ensemble, v0.4 must be something genuinely outside the course syllabus.
 
 ### Limitation of v0.3 that motivated this version
-*TODO*
+
+**L3.1** — the members make the same errors (out-of-fold error correlation
+0.995–0.9996), so the ensemble had nothing to cancel and landed below the
+single LightGBM it combined. L3.1's own recommendation names the remedy: "a
+member that errs elsewhere is the only way an ensemble can help". A fourth tree
+would not be that member.
+
+**FT-Transformer** (Gorishniy et al., NeurIPS 2021) is the different mechanism:
+attention over feature tokens rather than axis-aligned splits. Whether it
+actually errs elsewhere is not assumed — it is measured with the same
+`diversity_report` that produced L3.1, and reported in §Limitations below
+whichever way it comes out.
 
 ### Measured performance
-| Metric | Baseline | v0.3 | v0.4 | Δ vs baseline [95 % CI] |
+
+Validation block (2015-H1, 120,790 loans, chance AP 0.1512). Extended features.
+Primary metric averaged over seeds 42/43/44; secondary metrics at seed 42, since
+they are not averaged. **The test block was not read.**
+
+| Metric | Baseline (approved) | v0.3 stacking | **v0.4 FT-Transformer** | Δ v0.4 vs baseline [95 % CI] |
 |---|---|---|---|---|
+| Average precision (mean of 3 seeds) | 0.2095 | 0.2617 | **0.2512** | **+0.0417**, 3/3 seeds, every interval excluding zero (seed 42: +0.0432 [+0.0391, +0.0472]) |
+| Seed spread (max − min) | — (1 seed) | 0.0009 | **0.0027** | 3× v0.3's, and 170× v0.1's 1.6 × 10⁻⁵ |
+| ROC-AUC | 0.6230 | 0.6809 | 0.6719 | +0.0489 |
+| Brier | 0.1257 | 0.1217 | 0.1234 | −0.0023 (lower is better) |
+| ECE | 0.0165 | **0.0094** | 0.0309 | +0.0144 — v0.4 is the **worst**-calibrated version |
+| Fit time (seed 42) | 2 s | 44 s | 835 s | 417× the baseline |
+
+**Against the version it had to beat:** v0.4 − v0.2 LightGBM = **−0.0117**
+(−0.0100, −0.0117, −0.0133 per seed), **0 of 3 seeds won, every interval
+excluding zero**. Against `int_rate` the difference changes sign across seeds
+(+0.0010, −0.0009, −0.0017), which is no detectable effect; against `grade` it
+wins 3/3 by +0.0203. Full table and the reading: `docs/11` §6.
+
+**v0.4 does not improve on v0.3, and does not improve on v0.1 either.** It is
+reported as a negative result at equal trial count. Per Step 3.8 that is a valid
+outcome; the expectation was pre-registered in `docs/11` §4.3 before the run, and
+it was correct.
 
 ### Limitations identified
-| # | Limitation | Evidence | Severity |
-|---|---|---|---|
-| L4.1 | *TODO* | | |
+
+The first three are properties of the budget, fixed before any result was seen,
+and all three point the same way: **they can only depress v0.4's measured
+performance, never inflate it.** That direction is what lets the comparison
+survive them.
+
+| # | Limitation | Evidence | Severity | Where it is handled |
+|---|---|---|---|---|
+| L4.1 | **A v0.4 trial is not a v0.1 trial.** The trial *count* is identical, 30, but the cost of each one was cut three ways to fit the hardware: a 40,000-row subsample of the training window, at most 4 epochs against 15 for the refit, and one forward-chained window instead of four | One full fit is about 240 s per epoch on 306,462 rows with 4 CPU threads, against 1.8 s for a whole LightGBM fit. 30 × 4 folds × 10 epochs is several days | High (protocol) | Declared in `src/automl/v0_4.py` and `docs/11` §3.4. `tests/test_v0_4.py::test_the_search_is_cheaper_than_the_refit` fails if the budget is ever inverted |
+| L4.2 | **The search is shared across seeds.** It runs once per feature set under seed 42; seeds 43 and 44 reuse its configuration and vary only initialisation, batch order and the refit. v0.1–v0.3 re-search per seed | `src/automl/v0_4.py::run`, the `seed == SEEDS[0]` branch | Medium | v0.4's seed-to-seed spread is therefore an **underestimate** of what a full re-search would give, and must not be read as evidence that this model is more stable than the others |
+| L4.3 | **Capacity is capped below the paper's default.** `d_token` 64 against 192, 1–2 blocks against 3, 4 heads against 8, 15 epochs against train-to-convergence under patience 16 | `docs/11` §3.4 compares every searched range with Table 12 of the paper | Medium | A negative result for v0.4 cannot be reported as "FT-Transformer does not work here" — only as "this budget of FT-Transformer does not" |
+| L4.4 | **Fold scores cover one window, not four.** `cv_mean` is the best trial's score on the most recent forward-chained window, recorded with `n_folds = 1` rather than padded to look comparable | `src/automl/v0_4.py`, the `results` dict | Low (reporting) | Consistent with L3.3: fold scores were already not comparable across versions, and the report quotes validation for every version |
+| L4.5 | **The architecture was drafted from recollection and departed from its own citation** in three places | `AI_AUDIT.md` A-4: GELU for ReGLU, uniform pre-norm for the paper's first-layer removal, and weight decay on parameters Table 12 exempts. Measured effect 0.2501 → 0.2486, i.e. noise | Major (caught) | Corrected; three regression tests in `tests/test_deep.py` pin the fidelity |
+| L4.6 | **Residual correlation has a floor of ~0.96 on this target, so the figures quoted in L3.1 overstate agreement.** Shuffling two prediction vectors so they are genuinely independent still gives a residual correlation of 0.957–0.962, because on a 15 %-prevalence target the residual `y − p` is dominated by `y`. Reading 0.9972, or L3.1's 0.995–0.9996, against a floor of zero suggests near-total agreement where the real excess over independence is much smaller | Measured in `docs/11` §6.1: shuffled pairs 0.9623 / 0.9620 / 0.9571 against observed 0.9972 / 0.9971 / 0.9966 | Medium (reporting) | **Raised for Module 3, not edited into their document.** L3.1's *conclusion* survives — the pairwise ordering is unaffected because every pair carries the same artefact — but the number needs its floor to be interpretable. Module 4 reports top-decile overlap (75.1 % against a 10 % chance level) and the disagreement default rates alongside it, which do not have this defect |
+| L4.7 | **v0.4 does not deliver the diversity it was selected for — the premise of this version is refuted.** It was chosen as the "member that errs elsewhere" L3.1 asked for. It shares 75.1 % of its riskiest decile with LightGBM against a 10 % chance level, and overlaps the *linear* model more (79.0 %) than the tree it was meant to differ from. Where the two disagree, the loans v0.4 adds default at 23.9 % against 30.1 % for LightGBM's: it errs *worse*, not elsewhere | `docs/11` §6.1. Confirmed by blending: rank-averages score 0.2592 / 0.2610 / 0.2616 at weights 0.5 / 0.3 / 0.2 against LightGBM's 0.2627 — monotone towards LightGBM, so no weight contributes | High (result) | Reported as the finding rather than tuned away. It is bounded by L4.1–L4.3: a *larger* budget of this architecture might err elsewhere, and that is the one open question this module leaves. The constructive reading is in `docs/11` §6.1 — three families within 0.012 AP flagging the same loans puts the ceiling in the signal, not the capacity |
+| L4.8 | **On the approved feature set the architecture is inert, and it was run under one seed rather than three.** v0.4 scores 0.2096 against the baseline's 0.2095 (+0.0001 [−0.0013, +0.0014]) and v0.1 logreg's 0.2096, loses to `grade` by 0.0213 and to `int_rate` by 0.0421, and its early stopping fires at **epoch 0** — the holdout score peaks after the first pass and never improves. Five fields, three of them the same FICO number, give attention nothing to attend to | `v0_4__ft_transformer-approved__seed42__20261127.json`. Every version on this set lies in 0.2095–0.2109, a spread of 0.0014, against `grade` 0.2309 and `int_rate` 0.2517 | Medium (one seed, by budget) | The single seed is a declared budget cut, not an oversight: the extended set carries the headline and three seeds, and a second and third seed here would refine a number already shown to be indistinguishable from a logistic regression. It is the cleanest statement of L1.4/L2.1 the project has: **capacity cannot substitute for fields** |
 
 ---
 
@@ -340,7 +406,7 @@ Covers *Step 3.6–3.8*. Algorithm description and paper justification:
 | v0.1 | tuned logreg / tree / linear SVM, 30 TPE trials | approved 0.2096; extended 0.2512 | approved +0.0000 [−0.0001, +0.0001]; extended +0.0416 [+0.0378, +0.0456] | no gain on approved; extended beats grade (3/3), ties int_rate |
 | v0.2 | random forest and LightGBM, same budget | approved 0.2103; extended 0.2629 (LightGBM) | approved +0.0007 (0/3 vs v0.1); extended +0.0533 [+0.0492, +0.0574] | no gain on approved; extended LightGBM beats v0.1, grade and int_rate (3/3 each) |
 | v0.3 | average and temporal stacking of logreg, RF, LightGBM; no search | approved 0.2109 (average); extended 0.2617 (stacking) | approved +0.0014 [+0.0004, +0.0024] (3/3); extended +0.0518 [+0.0479, +0.0559] | no improvement on v0.2: extended stacking loses to LightGBM 3/3; approved average beats the baseline 3/3 by a negligible +0.0014 |
-| v0.4 | | | | |
+| v0.4 | FT-Transformer (Gorishniy et al., NeurIPS 2021) from scratch, 30 trials at reduced per-trial cost | extended 0.2512 (mean of 3 seeds, range 0.2500–0.2527); approved 0.2096 (seed 42, L4.8) | extended +0.0417 [+0.0391, +0.0472] (3/3); approved +0.0001 [−0.0013, +0.0014] | **no improvement, as pre-registered**: loses to v0.2 LightGBM −0.0117 (0/3, every interval excluding zero), indistinguishable from v0.1 logreg (+0.0015 [−0.0004, +0.0034]) and from `int_rate` (sign changes across seeds); beats `grade` 3/3. The diversity premise that motivated it is **refuted** (L4.7), and it is the worst-calibrated version (ECE 0.0309) and 170× more seed-sensitive than v0.1 |
 
 ### If a version did not improve anything
 

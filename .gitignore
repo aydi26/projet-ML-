@@ -11,10 +11,17 @@ data/**
 !data/**/
 !data/**/.gitkeep
 
-# Experiment outputs: configs ARE committed (reproducibility), results are not.
+# Experiment outputs. Configs ARE committed (reproducibility). Of the results,
+# the metrics are committed and the predictions are not: the .json and .csv
+# records are 433 KB and every number in docs/10, docs/11 and the week 3-4
+# reports is read from them, so without them a reader has to re-run two hours of
+# compute to check a figure. The .npy prediction arrays are 42 MB and are
+# regenerable from the configs, so they stay out.
 experiments/results/**
 !experiments/results/**/
 !experiments/results/**/.gitkeep
+!experiments/results/*.json
+!experiments/results/*.csv
 
 # Trained model binaries
 *.pt
@@ -58,7 +65,14 @@ Group_*_DS_Project.zip
 Thumbs.db
 desktop.ini
 
-# Hand-over drops of experiment outputs. The canonical location is
-# experiments/results/ (also ignored); `results/` is where a teammate's zip
-# lands before it is copied across. 40 MB of .npy belongs in neither history.
-results/
+# Hand-over drops of experiment outputs: where a teammate's zip lands before it
+# is copied across. 40 MB of .npy belongs in no history.
+#
+# Anchored with a leading slash, and that matters. Written as `results/` the
+# pattern matches a directory of that name at ANY depth, so it silently caught
+# `experiments/results/` too and overrode the negations above it -- which is why
+# the metrics records looked committed and were not.
+/results/
+
+# LaTeX build artefacts: the shipped PDFs live in report/ with full names.
+report/latex/*.pdf

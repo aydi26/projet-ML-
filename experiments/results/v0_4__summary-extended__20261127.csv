@@ -1,0 +1,2 @@
+model,valid_ap_mean,valid_ap_min,valid_ap_max,cv_ap_mean,train_ap_mean,n_seeds,diff_baseline_mean,wins_baseline,diff_grade_mean,wins_grade,diff_int_rate_mean,wins_int_rate,diff_v0_2_mean,wins_v0_2
+ft_transformer,0.25119578257937814,0.2500056089199275,0.2527077191621593,0.23658381466554915,0.22668998837169832,3,0.04165040408536023,3,0.020292658706121413,3,-0.000548498657456394,0,-0.01166653593881802,0

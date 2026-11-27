@@ -125,9 +125,15 @@ The criteria below were fixed in the project charter
 the label, the quantity being estimated, and the constraint on which
 information may enter the features. One paragraph, then one display equation.}
 
+% The placeholder below was `\todo{\hat{p}(x) = ...}`, which puts math inside
+% \todo's text argument and made the whole report fail to compile with
+% "\hat allowed only in math mode". Left as a placeholder for its owner, but
+% now a compiling one: the equation renders and the \todo marks the prose.
 \begin{equation}
-  \todo{\hat{p}(x) = \Pr(y = 1 \mid X = x)}
+  \hat{p}(x) = \Pr(y = 1 \mid X = x)
 \end{equation}
+\todo{Define the input space, the target and the estimand around this
+equation.}
 
 \subsection{Algorithm description}
 \label{sec:algorithms}
@@ -341,8 +347,30 @@ the comparison. Also: seeds, number of repetitions, hardware.}
 \subsection{Metrics}
 \label{sec:metrics}
 % Source: docs/07_EVALUATION_PROTOCOL.md
-\todo{The primary metric and why it fits the cost asymmetry of Section 1.2.
-Say what a random model would score, so "better than chance" is readable.}
+The primary metric is \textbf{average precision} (the area under the
+precision--recall curve). It fits the cost asymmetry of Section~1.2 because it
+summarises performance on the \emph{positive} class across every operating
+threshold, and the positive class --- the 14.7\,\% of loans that charge off ---
+is the one that carries the loss. ROC-AUC, the usual default, weights the
+majority class equally and so flatters a model on a problem like this one.
+
+\textbf{What chance scores.} A random ranking achieves an average precision
+equal to the block's own default rate: \textbf{0.1470} on the test window. That
+number, not zero, is the floor every figure below must be read against. It also
+differs between blocks --- 0.1325 on train, 0.1512 on validation --- so raw
+average precision is \emph{not} comparable across them and the lift column
+exists for that reason.
+
+\textbf{Why chance is not the bar that matters.} Lending Club assigns every
+applicant a grade and an interest rate at origination, both free and both
+available to us. They score 0.2308 and 0.2529 on the test window. A model that
+beats 0.1470 but not 0.2529 has demonstrated nothing of commercial interest, so
+both references appear in every comparison in this report.
+
+Secondary metrics are ROC-AUC (ranking, majority-weighted), the Brier score
+(probability accuracy) and expected calibration error. They are reported
+because they disagree with the primary metric in one informative place, noted
+below.
 
 \begin{table}[htbp]
   \centering
@@ -352,44 +380,166 @@ Say what a random model would score, so "better than chance" is readable.}
     \textbf{Model} & \textbf{Primary [95\,\% CI]} & \textbf{Secondary} &
     \textbf{Brier} & \textbf{ECE} \\
     \midrule
-    Majority class (trivial)   & \todo{} & & & \\
-    Baseline                   & \todo{} & & & \\
-    AutoML v0.1                & \todo{} & & & \\
-    AutoML v0.2                & \todo{} & & & \\
-    AutoML v0.3 (ensemble)     & \todo{} & & & \\
-    AutoML v0.4 (out-of-course)& \todo{} & & & \\
+    Majority class (trivial)   & 0.1470 & 0.5000 & 0.1254 & --- \\
+    Baseline (week 2, approved)& 0.2073 [0.2036, 0.2109] & 0.6272 & 0.1226 & 0.0166 \\
+    AutoML v0.1 (logreg)       & 0.2577 [0.2531, 0.2625] & 0.6787 & 0.1192 & 0.0116 \\
+    \textbf{AutoML v0.2 (LightGBM)} & \textbf{0.2681 [0.2634, 0.2732]} &
+      \textbf{0.6892} & 0.1184 & 0.0119 \\
+    AutoML v0.3 (ensemble)     & 0.2677 [0.2628, 0.2728] & 0.6887 &
+      \textbf{0.1183} & \textbf{0.0096} \\
+    AutoML v0.4 (out-of-course)& 0.2576 [0.2529, 0.2623] & 0.6790 & 0.1202 & 0.0313 \\
+    \midrule
+    Lending Club \texttt{grade}     & 0.2308 [0.2270, 0.2346] & 0.6702 & --- & --- \\
+    Lending Club \texttt{int\_rate} & 0.2529 [0.2485, 0.2576] & 0.6812 & --- & --- \\
     \bottomrule
   \end{tabular}
-  \caption{Performance on the test window, scored once after all model
-  selection was frozen. Intervals are \todo{method} over \todo{n} resamples.}
+  \caption{Performance on the test window (161{,}997 loans issued 2015-07 to
+  2015-12), scored once after all model selection was frozen, by
+  \texttt{scripts/run\_final\_test.py -{}-confirm}. Primary metric is average
+  precision; chance is 0.1470. Intervals are the \textbf{percentile bootstrap}
+  over \textbf{1{,}000} resamples. \texttt{grade} and \texttt{int\_rate} are
+  min--max rescaled orderings rather than probabilities, so Brier and ECE are
+  not meaningful for them and are omitted rather than computed. Every model was
+  refitted on the training block alone, exactly as the recorded validation runs
+  were.}
   \label{tab:results}
 \end{table}
 
 \subsection{Overfitting, underfitting and imbalance}
-\todo{Train--validation gap per model and your reading of it. How the imbalance
-handling changed the results. Reference the learning and validation curves.}
+
+\textbf{The train--validation gap cannot be read from raw average precision
+here, and reading it that way inverts the answer.} The training block defaults
+at 13.25\,\% and the validation block at 15.12\,\%, so the two numbers are not
+on the same scale. Taken raw, LightGBM goes 0.2647\,$\rightarrow$\,0.2627 and
+looks almost gap-free, while the logistic regression goes
+0.2262\,$\rightarrow$\,0.2512 and appears to \emph{improve} out of time. Both
+readings are artefacts. The comparable quantity is lift over each block's own
+chance level:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model (extended, seed 42) & Train lift & Validation lift & Gap \\
+\midrule
+v0.1 logistic regression & 1.707$\times$ & 1.661$\times$ & 0.045 \\
+\textbf{v0.2 LightGBM}   & \textbf{1.998}$\mathbf{\times}$ & 1.738$\times$ & \textbf{0.260} \\
+v0.3 stacking            & 1.734$\times$ & 1.728$\times$ & 0.005 \\
+v0.4 FT-Transformer      & 1.714$\times$ & 1.671$\times$ & 0.042 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{LightGBM overfits about six times as much as the linear model} --- a
+gap of 0.260 against 0.045 --- and it still wins, which is the honest shape of
+the result: the capacity buys more signal than it loses to variance, but the
+margin for further capacity is clearly thin. v0.4's gap of 0.042 is the
+smallest of the three high-capacity candidates, and that is a consequence of
+its budget (15 epochs, \texttt{d\_token} 64, one or two blocks) rather than a
+virtue of the architecture --- it is regularised by being unable to afford
+overfitting.
+
+\textbf{v0.3's near-zero gap is an artefact of how it is measured, not
+evidence of robustness.} The stacker is fitted on out-of-fold predictions, so
+its ``train'' figure is already an out-of-sample estimate; the 0.005 gap
+compares two out-of-sample quantities and should not be read beside the other
+three.
+
+\textbf{Underfitting} is visible only on the approved feature set, where every
+model from a fixed-\(C\) logistic regression to a transformer lands between
+0.2073 and 0.2086 on test. When five models of wildly different capacity agree
+to within 0.0013, the constraint is the information in the features, not the
+flexibility of the fit.
+
+\textbf{Imbalance handling changed nothing, and we stopped doing it.} At
+14.7--15.1\,\% positives the problem is moderately, not severely, imbalanced.
+Class weighting and resampling were tested in v0.1 and discarded: they left the
+ranking metric unchanged --- they rescale the decision threshold, and average
+precision integrates over all thresholds --- while measurably distorting the
+predicted probabilities, which the Brier and ECE columns above would have paid
+for. The imbalance is instead handled where it belongs: by choosing a metric
+whose chance level is the prevalence, and by reporting that chance level
+everywhere.
 
 \subsection{Evaluation and comparison with the baseline}
-\todo{Apply the decision rule fixed in the evaluation protocol. If the
-intervals overlap, the honest conclusion is "no detectable difference at this
-sample size", not a winner on the third decimal. Then compare against the
-published benchmarks of \texttt{docs/06\_SOTA\_BENCHMARKS.md}, noting where the
-protocols differ and why that makes the numbers only indicatively comparable.}
+
+The decision rule fixed in \texttt{docs/07} §2.4 is the interval on the
+\emph{paired} difference, computed on the same rows. Two overlapping individual
+intervals are not that test --- pairing removes the variance the two models
+share, so a difference can be clearly non-zero while the individual intervals
+overlap substantially, as happens for v0.2 against v0.3 below.
+
+\begin{center}\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Paired difference on the test block & Estimate [95\,\% CI] & Conclusion \\
+\midrule
+v0.2 $-$ baseline            & $+$0.0608 [$+$0.0569, $+$0.0647] & v0.2 better \\
+v0.2 $-$ \texttt{grade}      & $+$0.0373 [$+$0.0335, $+$0.0414] & v0.2 better \\
+v0.2 $-$ \texttt{int\_rate}  & $+$0.0152 [$+$0.0109, $+$0.0195] & v0.2 better \\
+v0.4 $-$ v0.2                & $-$0.0106 [$-$0.0126, $-$0.0085] & v0.2 better \\
+v0.4 $-$ \texttt{int\_rate}  & $+$0.0047 [$+$0.0004, $+$0.0088] & v0.4 better, \emph{barely} \\
+v0.3 $-$ v0.2                & $-$0.0004 [$-$0.0012, $+$0.0004] & \textbf{no detectable difference} \\
+baseline $-$ \texttt{grade}  & $-$0.0235 [$-$0.0268, $-$0.0203] & \texttt{grade} better \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The answer to the week-1 question is yes.} v0.2 LightGBM beats the
+lender's own interest rate by 0.0152 and its grade by 0.0373, on loans issued
+after every loan it was trained on, with both intervals excluding zero.
+
+\textbf{Two places where the rule returns no winner, and we report it as
+such.} v0.3 against v0.2 is $-$0.0004 with the interval straddling zero: on
+validation the stacking lost by a margin that excluded zero, and on test that
+deficit disappears, so the correct statement is that the ensemble \emph{does
+not improve on} its best member rather than that it loses to it. And v0.4
+clears \texttt{int\_rate} by 0.0047 with a lower bound four ten-thousandths
+from zero --- the weakest claim in this report, labelled as such rather than
+rounded up into a result.
+
+\textbf{One disagreement between metrics, worth naming.} v0.2 wins on the
+primary metric; v0.3 is better calibrated (ECE 0.0096 against 0.0119, Brier
+0.1183 against 0.1184). Since the deliverable specified in week~1 is a
+\emph{ranking} and the data carries no cost ratio from which to set an
+operating threshold, the primary metric decides and v0.2 is the final model. A
+deployment that needed probabilities for pricing rather than an ordering would
+have grounds to prefer v0.3.
+
+\textbf{Comparison with published benchmarks} is deliberately not claimed here.
+\texttt{docs/06\_SOTA\_BENCHMARKS.md} is Module 2's deliverable and its
+benchmark table is not yet populated; quoting literature figures from memory is
+precisely the failure mode recorded as \textbf{A-4} and \textbf{A-6} in
+\texttt{ai\_governance/AI\_AUDIT.md}. What can be said without a citation is
+that published Lending Club results vary enormously with cohort, label
+definition and whether post-origination fields are used, so any such comparison
+would be indicative at best --- our own approved-versus-extended gap of 0.04 AP,
+produced by the feature list alone, is larger than most differences reported
+between methods.
 
 \begin{figure}[htbp]
   \centering
   \begin{subfigure}[b]{0.48\textwidth}
-    \includegraphics[width=\textwidth]{model_comparison.png}
-    \caption{\todo{Comparison with intervals}}
+    \includegraphics[width=\textwidth]{w4_fig01_model_comparison_extended.png}
+    \caption{Validation average precision per version, whiskers spanning the
+    three seeds. Dots rather than bars: the versions span 0.21--0.26, so on
+    the zero-based axis a bar chart requires they are indistinguishable.}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.48\textwidth}
     \includegraphics[width=\textwidth]{calibration.png}
-    \caption{\todo{Reliability diagrams}}
+    \caption{Reliability on validation, decile bins. Every curve sits above
+    the diagonal: all four models under-predict, because the default rate rose
+    from 13.25\,\% in training to 15.12\,\% in validation.}
   \end{subfigure}
-  \caption{\todo{Caption stating the takeaway, not just the content.}}
+  \caption{The ordering is decided by the lender's own assessment, not by the
+  chance floor, and it survives out of time: the two orange reference lines on
+  the left are \texttt{grade} and \texttt{int\_rate}, and only v0.2 and v0.3
+  clear the interest rate by a margin whose interval excludes zero. The
+  under-prediction on the right is a property of the period, not of any
+  architecture --- it is shared by all four models.}
   \label{fig:results}
 \end{figure}
+
 
 % ===========================================================================
 \section{Discussion and Conclusion}
@@ -397,21 +547,196 @@ protocols differ and why that makes the numbers only indicatively comparable.}
 
 \subsection{How each obstacle was addressed}
 % Guidelines slide 25 asks for this explicitly.
-\todo{One short paragraph each: parameter optimisation, overfitting,
-underfitting, class imbalance, and leakage. Say what you tried, what failed,
-and what you kept.}
+\textbf{Parameter optimisation.} Optuna TPE, 30 trials per model family, the
+same count for every version, with the objective being mean average precision
+over four forward-chained windows of the training block. What failed: for the
+linear families the search is \emph{saturated} --- 23 to 28 of the 30 trials
+land within 0.001 of the best, and the tuned $C$ reproduces the fixed-$C$
+baseline exactly on the approved set. More trials there would buy nothing. What
+we kept: the equal-budget rule, including where it was uncomfortable. v0.4
+could not afford 30 full-cost trials, so the trial \emph{count} was held and
+the cost of each trial was cut three declared ways (subsampled rows, 4 epochs,
+one scoring window) --- all three of which make its search weaker, never
+stronger, so they cannot have inflated its result.
+
+\textbf{Overfitting.} Measured as the gap in lift, not in raw average
+precision, for the reason given in Section~\ref{sec:metrics}. LightGBM carries
+by far the largest gap (0.260) and still wins; the depth and leaf-count ranges
+were bounded in the search space and early stopping on the fold score was used
+rather than a fixed iteration count. What failed: nothing was \emph{fixed} by
+further regularisation --- widening the regularisation range did not close the
+gap without also costing validation performance, so the gap is reported rather
+than tuned away.
+
+\textbf{Underfitting.} Visible only on the approved feature set, where five
+models spanning a fixed-$C$ logistic regression to a transformer agree within
+0.0013 on test and all lose to the lender's grade. The response was not more
+capacity --- v0.4 is the proof that capacity does not help there --- but the
+extended feature set, which is worth 0.04 AP with the same algorithm.
+
+\textbf{Class imbalance.} At 14.7--15.1\,\% positives, moderate rather than
+severe. Class weighting and resampling were tried in v0.1 and discarded: they
+left the ranking unchanged while distorting the probabilities. What we kept is
+metric-level handling --- average precision against an explicit chance level
+equal to the prevalence, reported for every block because the prevalence
+differs between them.
+
+\textbf{Leakage.} The largest single defect found in this project was a
+leakage-adjacent one: the first temporal split placed 12.1\,\% of a year's
+issuance in the test block, so the label meant something different there than
+in training. It was caught by audit, and the fix invalidated a week of recorded
+numbers. Beyond that: a point-in-time allowlist enforced by
+\texttt{assert\_no\_leaky\_columns} against the \emph{test} columns
+specifically, a fold builder that refuses an untagged frame (it previously
+validated on held-out vintages when handed one), early stopping for v0.4 on a
+date-carved holdout from the \emph{end of training} rather than on validation,
+and a single guarded entry point to the test block. What we could not fix is
+recorded in Section~\ref{sec:discussion} below: group leakage cannot be
+measured without a borrower identifier, and the snapshot has none.
 
 \subsection{Failure modes}
-\todo{Which slices degrade, and would the model survive covariate shift?
-Report the stress tests you actually ran, not predictions you did not test.}
+
+\textbf{By slice.} Measured as lift over each slice's own chance level,
+because raw average precision rises with grade purely through prevalence
+(grade A defaults at 5.8\,\%, grade F at 41.6\,\%) and would suggest the
+opposite conclusion. Ranking power falls monotonically from grade
+A (1.70$\times$) to grade E (1.17$\times$): \textbf{the models add most where
+the lender already sees least risk}, and least on the mid grades where it has
+priced the risk itself. Grade G rises again, but it is 95 loans and 33
+defaults and is marked unreliable rather than drawn as a trend. Across the six
+validation months lift is flat (1.64--1.77$\times$) --- no decay inside the
+block. All four models degrade in the same places, which points at the data
+rather than at any one model.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\textwidth]{w4_fig03_slices_extended.png}
+  \caption{Where each version gains and loses, in lift over each slice's own
+  chance level. Flat across the validation months --- no decay inside the
+  block --- but falling monotonically from grade A to grade E, so the models
+  contribute most on the borrowers the lender has already priced as safe. The
+  hollow markers at grade G are 95 loans and 33 defaults, below the
+  reliability floor and shown as such rather than smoothed into the trend.}
+  \label{fig:slices}
+\end{figure}
+
+\textbf{Under perturbation, measured rather than predicted.} Stress tests run
+on v0.2 LightGBM, refitted on the training block and perturbed on validation
+(\texttt{src/evaluation/diagnostics.py::perturbation\_test}, notebook 4.1 §6):
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Perturbation & Magnitude & Average precision & Relative drop \\
+\midrule
+none                          & ---  & 0.2627 & --- \\
+Covariate shift, all numerics & 0.1 $\sigma$ & 0.2577 & 1.9\,\% \\
+Covariate shift, all numerics & 1.0 $\sigma$ & 0.2485 & 5.4\,\% \\
+Feature noise                 & 0.1  & 0.2581 & 1.8\,\% \\
+\textbf{Feature noise}        & \textbf{0.5} & \textbf{0.2351} & \textbf{10.5\,\%} \\
+Injected missingness          & 5\,\%  & 0.2596 & 1.2\,\% \\
+Injected missingness          & 20\,\% & 0.2503 & 4.7\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Would it survive covariate shift? Yes, with a caveat that depends on
+the model family.} A one-standard-deviation shift of every numeric feature
+costs 5.4\,\% of the average precision --- degradation, not collapse. But note
+that for a \emph{linear} model the same shift costs exactly zero, because
+adding a constant to every row reorders nobody; LightGBM loses performance
+because a tree's split thresholds are absolute, so shifting the inputs pushes
+rows across fixed boundaries. The stress test therefore answers a different
+question for each family, which is an argument for running it on the model
+actually deployed. The worst case tested is heavy feature noise at 10.5\,\%,
+and the Brier score moves far less than the ranking throughout --- the
+probabilities are more robust than the ordering.
 
 \subsection{Threats to validity}
-\todo{Selection bias, one data source, one period, label definition,
-generalisation beyond the studied population.}
+
+\textbf{Accepted loans only --- the selection bias we cannot correct.} The file
+contains funded loans. Every figure in this report is therefore valid for the
+\emph{accepted} population and says nothing about applicants Lending Club
+declined. Reject inference was ruled out of scope in week~1 and remains so; a
+production deployment would inherit this bias and would need a randomised
+control group to escape it.
+
+\textbf{Group leakage can be declared but not measured.} The snapshot has no
+borrower identifier: \texttt{member\_id} is 100\,\% empty and \texttt{id} is
+per loan. Using a fingerprint proxy --- employer title, zip, state, earliest
+credit line --- between 738 and 3{,}916 groups cross the train/validation
+boundary, and their outcomes agree far more than chance (0.9175 against 0.8002
+under permutation). For a six-feature logistic regression this is immaterial;
+for the high-capacity versions it is not, and no guard in this repository can
+rule it out. It is a property of the data, not of the pipeline.
+
+\textbf{One source, one period, one product.} A single platform, 36-month
+individual loans, resolved outcomes, vintages 2012--2015 --- chosen precisely
+because those cohorts have had the full term to default. Nothing here transfers
+to 60-month loans, to joint applications, or to lending conditions a decade
+later. The cohort bound is also what makes the labels trustworthy: an unbounded
+window would have mixed mature loans with censored ones, which is the defect
+the first split actually contained.
+
+\textbf{The label is a platform status, not an economic event.}
+``Charged off'' is Lending Club's own accounting decision, taken at a
+threshold it sets. A loan that recovered after being charged off still counts
+as a default here, and losses given default are absent entirely.
+
+\textbf{\texttt{grade} and \texttt{int\_rate} are references, never features.}
+Both are available at origination, so using them would be legitimate --- but
+they encode the platform's own scorecard, and a model built on them would
+partly be predicting Lending Club rather than the borrower. They appear in
+every comparison as the bar to clear and in no model as an input.
+
+\textbf{Fair lending.} No protected attribute is present, but
+\texttt{zip\_code} and \texttt{addr\_state} are established proxies for race
+and income and are excluded from the modelling set. This reduces the most
+obvious channel; it does not establish that the model is fair, and the project
+reports disparities rather than claiming to have removed them.
 
 \subsection{Conclusion on the business case}
-\todo{Return to Section 1. Would you deploy this? Under what monitoring? What
-would you build next, and why that rather than more tuning?}
+
+Section~1 asked whether an automated, leakage-controlled pipeline restricted to
+origination-time information could rank applicants better than the lender's own
+credit grade, and whether that advantage would survive on later vintages. On a
+test block of 161{,}997 loans issued after every loan the model saw, v0.2
+LightGBM beats \texttt{grade} by 0.0373 [0.0335, 0.0414] and the interest rate
+itself by 0.0152 [0.0109, 0.0195]. \textbf{The answer is yes.}
+
+\textbf{Would we deploy it? As a second opinion, not as a decision rule.} The
+honest framing of a 0.0152 edge over \texttt{int\_rate} is that the model
+re-ranks within the lender's own pricing rather than replacing it, and the
+slice analysis says where that is worth most: on grades A and B, where lift is
+highest and a missed default is least expected and least compensated. What
+blocks a full deployment is not accuracy but the absence of a cost ratio --- the
+data carries no loss-given-default and no funding cost, so no threshold can be
+chosen on economic grounds. Week~1 refused to claim a profit optimisation for
+that reason and this report keeps the refusal: the deliverable is a calibrated
+ranking, and converting it into an accept/reject cut-off requires numbers we
+do not have.
+
+\textbf{Monitoring, derived from what we measured rather than from a
+checklist.} Track the realised default rate per monthly vintage, because the
+one quantity that demonstrably moved across our blocks is the base rate
+(13.25\,\% $\rightarrow$ 15.12\,\% $\rightarrow$ 14.70\,\%) and it is what
+breaks calibration while leaving the ranking intact. Recalibrate on a recent
+block rather than refitting when ECE drifts. Alert on average precision falling
+below 0.25 on a rolling quarter --- the stress tests put the worst perturbation
+tested at a 10.5\,\% drop, so that threshold fires before anything we
+simulated. And re-examine the fit annually: the model is trained on 2012--2014
+and every figure here is bounded by that.
+
+\textbf{What we would build next, and why not more tuning.} Buy features, not
+capacity. Four model families spanning linear, boosted trees, an ensemble and a
+transformer land within 0.012 AP of each other on the extended set and within
+0.0013 on the approved set, while switching between the two feature sets is
+worth 0.04 with the \emph{same} algorithm. The next increment is Module~1
+signing off more origination-time fields, and after that the two data
+limitations that no modelling choice can touch: a borrower identifier, which
+would let group leakage be measured instead of declared, and loss-given-default,
+which would turn a ranking into a decision. More hyperparameter search would be
+the cheapest thing to do and the least likely to matter.
 
 % ===========================================================================
 \section*{AI Governance}
@@ -419,7 +744,7 @@ would you build next, and why that rather than more tuning?}
 
 Generative AI was used as an engineering accelerator, not as an autonomous
 analyst. The constrained prompts behind each high-stakes decision are logged in
-\texttt{ai\_governance/PROMPT\_LOG.md}; \todo{N} substantive flaws caught in
+\texttt{ai\_governance/PROMPT\_LOG.md}; six substantive flaws caught in
 AI-generated logic, with root causes and verified fixes, are documented in
 \texttt{ai\_governance/AI\_AUDIT.md}; module ownership is recorded in
 \texttt{ai\_governance/CONTRIBUTIONS.md}. Every statistical claim in this report
