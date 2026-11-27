@@ -1,0 +1,52 @@
+run_id: grid__logreg-extended__seed42__20261127
+git:
+  commit: b143553c0c637509dcae51b51fe12368015aad3a
+  dirty: true
+version: grid
+model: logreg
+feature_set: extended
+numeric:
+- annual_inc
+- fico_range_low
+- dti
+- revol_util
+- revol_bal
+- open_acc
+- total_acc
+- inq_last_6mths
+- delinq_2yrs
+- pub_rec
+- pub_rec_bankruptcies
+- mort_acc
+- acc_open_past_24mths
+- tot_cur_bal
+- loan_amnt
+- emp_length_num
+- credit_history_months
+- loan_to_income
+categorical:
+- home_ownership
+- purpose
+- verification_status
+seed: 42
+grid:
+  C:
+  - 0.0001
+  - 0.00031622776601683794
+  - 0.001
+  - 0.0031622776601683794
+  - 0.01
+  - 0.03162277660168379
+  - 0.1
+  - 0.31622776601683794
+  - 1.0
+  - 3.1622776601683795
+  - 10.0
+  - 31.622776601683793
+  - 100.0
+n_configs: 13
+n_folds: 4
+metric: pr_auc
+compared_to: v0_1__logreg-extended__seed42__20261126
+best_params:
+  C: 0.01

@@ -79,8 +79,10 @@ list of folds, and the run records `n_trials` and `n_folds` for each model.
 | v0.1 logistic regression | 30 × 4 | Optuna TPE, seeded, no pruning | `C` ∈ [1e-4, 1e2], log |
 | v0.1 decision tree | 30 × 4 | same | `max_depth` 2–20, `min_samples_leaf` 20–5,000 (log), `criterion` |
 | v0.1 linear SVM | 30 × 4 | same | `C` ∈ [1e-4, 1e2], log |
-| v0.2 advanced | 30 × 4 | same | *to be fixed with v0.2* |
-| v0.3 ensemble | 30 × 4 for each tuned component | same | *to be fixed with v0.3* |
+| v0.2 random forest (bagging) | 30 × 4 | same | `max_features` 0.1–0.8, `min_samples_leaf` 20–2,000 (log), `max_samples` 0.1–0.5; 300 trees, fixed |
+| v0.2 LightGBM (boosting) | 30 × 4 | same | `learning_rate` 0.01–0.2 (log), `n_estimators` 100–1,000 (log), `num_leaves` 8–256 (log), `min_child_samples` 20–2,000 (log), `colsample_bytree` 0.4–1.0 |
+| v0.3 average (soft voting) and stacking | 0 — the members keep the hyperparameters of their own 30-trial searches | none | only the stacking weights are learned, on out-of-fold predictions |
+| Grid-search check of the v0.1 baselines | 13 × 4 (logreg), 50 × 4 (tree) | exhaustive `GridSearchCV` | inside the TPE space above; a check, not a version (below) |
 | v0.4 out-of-course | 30 × 4 | same, or the same number of configurations if module 4 searches differently | doc 11 |
 
 **The baseline is untuned, and this is handled explicitly rather than hidden.**
@@ -96,6 +98,32 @@ early, so different families would receive different amounts of computation;
 parallel trials finish in a machine-dependent order and would change which
 configurations TPE proposes next.
 
+**Why TPE and not a grid, and the grid run as a check.** The course labs
+establish a baseline's configuration with an exhaustive `GridSearchCV`. The
+versions use TPE instead, for two reasons:
+
+- **The equal-budget rule is in trials.** A grid's size is the product of the
+  values per knob, so it grows with the number of knobs. LightGBM has five
+  knobs: four values each is already 1,024 configurations, 34 times the
+  30-trial budget, and four values per knob is too coarse to find its optimum.
+  A grid would give each family a different budget.
+- **For the one-knob families TPE is already dense.** 23–28 of the 30 logreg
+  and linear-SVM trials score within 0.001 of the best (§4).
+
+The v0.1 baselines are small enough for a grid. The grid is therefore run on
+them as a check, not as a version (`src/automl/grid.py`,
+`scripts/run_grid_search.py`, seed 42, both feature sets):
+
+- The logistic regression gets 13 values of `C`, two per decade from 1e-4
+  to 1e2.
+- The decision tree gets 5 depths × 5 leaf sizes × 2 criteria.
+- The grid uses the same pipeline, the same folds as explicit index pairs, the
+  same score (mean fold AP of P(y = 1)), and the same refit on the whole
+  training block. A test checks that a grid point scores exactly what
+  `cross_validate`, the TPE objective, gives.
+- It answers one question: does the exhaustive grid land where TPE landed?
+- It changes no version and no winner. Results: doc 10, L1.1.
+
 ### 2.2 Identical everything else
 
 | Held constant | Value |
@@ -108,7 +136,7 @@ configurations TPE proposes next.
 | Label definition | Doc 01 §3.1, unchanged |
 | Metric computation code | One shared implementation, `src/evaluation/metrics.py` (`evaluate`, `bootstrap_ci`, `compare`) |
 | Seeds | 42, 43, 44 — fixed in `src/automl/experiment.py::SEEDS` before any result was seen; each seeds the search and the models |
-| Test block | Dropped at load by `load_experiment_data`; no version can read it |
+| Test block | Not returned by `load_experiment_data`: only its `issue_d` values are read, for one temporal-order assertion. No version receives a test row (report §3.2) |
 
 ### 2.3 Uncertainty
 
@@ -142,7 +170,8 @@ entirely above zero in at least two of the three seeds.**
 
 The **test block** is scored once, in week 4, for the final model only, with the
 same rule. A selection decision taken after looking at test turns it into a
-validation block, which must then be stated.
+validation block, which must then be stated. *(What was actually done differs;
+see the change log of 2026-11-27, §7.)*
 
 ---
 
@@ -237,3 +266,4 @@ here, and are raised with Module 2 rather than silently overridden:
 | 2026-11-26 | v0.2 column of section 5 filled; v0.1 logreg added as a reference of v0.2 (doc 10) | v0.2 run completed |
 | 2026-11-26 | v0.3 column of section 5 filled; v0.2 LightGBM added as a reference of v0.3. Fold scores of combinations are compared on matched windows only (doc 10 L3.3) | v0.3 run completed |
 | 2026-11-27 | **Recorded deviation from §2:** the test block was scored once, but for the winner of *every* version (baseline, v0.1–v0.4) and the two lender references, not for the final model only (`scripts/run_final_test.py`, Module 4). The selection stayed frozen beforehand: each version's representative and hyperparameters are read from its validation summary and seed-42 record, and no decision was taken after the scoring. The final model remains **v0.2 LightGBM on the extended set, chosen on validation**; test figures for the other versions are descriptive and must not be used to re-rank them | Recorded by Module 3 after the fact, so that §2 and the week-4 deliverable agree |
+| 2026-11-27 | §2.1: the v0.2 and v0.3 rows filled from the code; **grid-search check** of the v0.1 baselines added (`scripts/run_grid_search.py`). It reads the folds and the training block. It adds one validation look per grid winner (4 in all): each is scored once, beside the TPE winner of the same family. That look is descriptive: no version, winner or test figure depends on it. Run by R on 2026-11-27 on uncommitted code (the four `grid__*` configs record `dirty: true`; the code is in the commit that adds them). Result: the grid lands where TPE landed (doc 10 L1.1, L1.2) | Course lab on grid search and ensembles (LAB 6); makes the TPE-vs-grid choice explicit and checked |
