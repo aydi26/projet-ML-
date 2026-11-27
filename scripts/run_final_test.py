@@ -252,6 +252,11 @@ def main() -> int:
             point, lo, hi = bootstrap_ci(y_target, p, "pr_auc", n_boot=1000, seed=SEED)
             metrics["pr_auc_ci"] = [point, lo, hi]
             rows[name] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in metrics.items()}
+            if name.startswith("lc_"):
+                rows[name]["note"] = (
+                    "min-max rescaled ordering, not a probability: ranking metrics "
+                    "only, brier and ece carry no probabilistic meaning"
+                )
 
         # Every paired difference that the report needs, on the same rows.
         pairs = {}
@@ -270,6 +275,12 @@ def main() -> int:
               "ci_high": r["pr_auc_ci"][2], "roc_auc": r["roc_auc"],
               "brier": r["brier"], "ece": r["ece"]} for n, r in rows.items()]
         ).sort_values("pr_auc", ascending=False)
+        # grade and int_rate are min-max rescaled orderings, not probabilities
+        # (`src/automl/experiment.py::reference_scores`). Their Brier and ECE are
+        # arithmetic on a scale with no probabilistic meaning, and printing them
+        # beside the models' invites quoting "the lender's ECE is 0.115".
+        reference = table["model"].str.startswith("lc_")
+        table.loc[reference, ["brier", "ece"]] = np.nan
         print("\n" + table.round(4).to_string(index=False) + "\n")
         for name, c in pairs.items():
             verdict = "differs" if c["excludes_zero"] else "no detectable difference"
