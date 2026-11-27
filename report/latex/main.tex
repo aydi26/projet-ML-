@@ -121,19 +121,22 @@ The criteria below were fixed in the project charter
 \section{Problem Formalisation and Methods}
 
 \subsection{Formalisation}
-\todo{Translate the business problem into mathematics. Define the input space,
-the label, the quantity being estimated, and the constraint on which
-information may enter the features. One paragraph, then one display equation.}
+Let \(\mathcal{X}_{\mathrm{orig}}\) denote only the reviewed loan attributes
+documented as available no later than the lending decision; identifiers,
+target-construction fields, dates used for splitting, unverified fields, and
+post-origination or post-outcome information are excluded. The population is
+accepted individual Lending Club loans with a 36-month term and a resolved
+terminal status. The binary label is \(Y=1\) for \texttt{Charged Off} or
+\texttt{Default}, and \(Y=0\) for \texttt{Fully Paid}; unresolved loans and
+other products are outside the estimand. The model estimates conditional risk
+within this selected population, not causal effects or risk for all applicants.
 
-% The placeholder below was `\todo{\hat{p}(x) = ...}`, which puts math inside
-% \todo's text argument and made the whole report fail to compile with
-% "\hat allowed only in math mode". Left as a placeholder for its owner, but
-% now a compiling one: the equation renders and the \todo marks the prose.
 \begin{equation}
-  \hat{p}(x) = \Pr(y = 1 \mid X = x)
+  \hat{p}(x) = \Pr\!\left(
+    Y = 1 \mid X_{\mathrm{orig}} = x,\,
+    \text{accepted 36-month individual loan with resolved outcome}
+  \right)
 \end{equation}
-\todo{Define the input space, the target and the estimand around this
-equation.}
 
 \subsection{Algorithm description}
 \label{sec:algorithms}
@@ -385,9 +388,14 @@ fitted inside the training-fold pipeline and selected on validation data.
 \subsection{Data splitting for train/test}
 \label{sec:splitting}
 % Source: docs/04_LEARNING_TESTING_PLAN.md
-\todo{The splitting strategy, justified by the evidence in
-Section~\ref{sec:data} rather than by a general principle. Then
-Table~\ref{tab:leakage}, which is the methodological core of this report.}
+Section~\ref{sec:data} shows that default rates vary by vintage and that
+filtering to resolved terminal outcomes can censor recent vintages. A random
+split would mix time regimes and place later vintages in training, so we use
+the pre-registered out-of-time split on \texttt{issue\_d}: train through
+2014-12-31, validation from 2015-01-01 through 2015-06-30, and the reserved
+test block from 2015-07-01 through 2015-12-31. The four rolling-origin folds
+remain inside the training block. This follows decision D-5 in
+\texttt{docs/MEETING\_LOG.md}.
 
 \begin{table}[htbp]
   \centering
@@ -396,18 +404,55 @@ Table~\ref{tab:leakage}, which is the methodological core of this report.}
     \toprule
     \textbf{Leakage vector} & \textbf{Control} & \textbf{Evidence / impact} \\
     \midrule
-    Target (post-outcome features) & \todo{} & \todo{} \\
-    Temporal (shuffled split)      & \todo{} & \todo{} \\
-    Preprocessing (fit before split) & \todo{} & \todo{} \\
-    Group (repeated entities)      & \todo{} & \todo{} \\
-    Selection (features chosen on all data) & \todo{} & \todo{} \\
-    Early stopping / threshold on test & \todo{} & \todo{} \\
+    Target (post-outcome features) &
+      \texttt{LEAKY\_COLUMNS} blacklist plus Module 1's point-in-time allowlist;
+      \texttt{assert\_no\_leaky\_columns} before model use. &
+      Payment, recovery, hardship and post-credit-pull fields are excluded.
+      Checked by \texttt{tests/test\_leakage.py}. \\
+    Temporal (shuffled split) &
+      Fixed \texttt{issue\_d} cutoffs; \texttt{assert\_temporal\_order};
+      rolling-origin CV on train only. &
+      D-5 and \texttt{tests/test\_splits.py} pin the time order. Yearly drift
+      and maturity censoring motivate this out-of-time design. See the
+      implementation caveat below. \\
+    Preprocessing (fit before split) &
+      Imputers, one-hot encoder and scaler stay in an unfitted Pipeline and
+      are cloned/refit per fold. &
+      \texttt{test\_preprocessor\_is\_returned\_unfitted} and
+      \texttt{test\_each\_fold\_refits\_from\_scratch} check the contract. \\
+    Group (repeated entities) &
+      No borrower key: \texttt{member\_id} is empty and \texttt{id} is per
+      loan. Declare group leakage unmeasurable, not controlled. &
+      A fingerprint proxy finds 738--3{,}916 train/validation crossings and
+      outcome agreement 0.9175 versus 0.8002 under permutation. This is a
+      proxy, not verified borrower identity. \\
+    Selection (features chosen on all data) &
+      Approved columns are selected from \texttt{train} only;
+      correlation filtering is fitted inside each CV pipeline. &
+      \texttt{feature\_columns(..., train)} excludes validation/test from
+      feature choice; \texttt{cross\_validate} clones the pipeline per fold. \\
+    Early stopping / threshold on test &
+      v0.4 stops on a date-carved holdout from train. No operating threshold
+      is selected. Final scoring requires \texttt{--confirm}. &
+      \texttt{test\_train\_has\_no\_way\_to\_receive\_validation\_or\_test};
+      the charter sets no defensible error-cost ratio. The final script gates
+      scoring but does not enforce a one-time lock. \\
     \bottomrule
   \end{tabular}
   \caption{Leakage vectors, the control applied to each, and the measured
   inflation where it was quantified.}
   \label{tab:leakage}
 \end{table}
+
+\paragraph{Implementation caveat.} Code inspection shows that
+\texttt{load\_experiment\_data()} currently loads and feature-engineers the
+full cohort before selecting train and validation, and reads test
+\texttt{issue\_d} for the temporal-order assertion. It does not score test
+labels in that path, but it does not satisfy a strict no-read boundary. The
+issue is in Module 3 code and was not changed here. Module 4 reports that the
+explicit final scoring run has already occurred once; \texttt{--confirm}
+requires deliberate invocation but does not prevent a repeated invocation.
+This review did not execute either path or inspect test-block observations.
 
 \subsection{Algorithm implementation and hyperparameters}
 % Source: docs/07_EVALUATION_PROTOCOL.md, src/models/classical.py, src/automl/
@@ -417,15 +462,16 @@ the four rolling-origin folds of the training block; the best configuration
 is refitted once on the whole training block and scored once on validation.
 No hyperparameter is chosen on validation.
 
-\textbf{Equal budget.} \textbf{30 trials $\times$ 4 folds for every family}, in
-every version, checked in every result file (\texttt{n\_trials},
-\texttt{n\_folds}). Families differ in how many knobs they have, not in how
-many trials they get. A family too slow for this budget was removed with its
-measured time rather than given fewer trials: $\ell_1$ penalties (30--49\,s per
-fit against about 2\,s for $\ell_2$, for the same AP) and kernel SVM. v0.3
-runs no search; its members keep their own. v0.4 keeps the 30 trials but cuts
-the cost of each, in three declared ways that can only weaken its search
-(\texttt{docs/10}, L4.1).
+\textbf{Search budget.} Tuned v0.1 and v0.2 families receive \textbf{30 trials
+$\times$ 4 folds}; the count is checked in every resulting configuration and
+run record (\texttt{n\_trials}, \texttt{n\_folds}). Families differ in how many
+knobs they have, not in the search budget for a tuned family. A family too slow
+for this budget was removed with its measured time rather than given fewer
+trials: $\ell_1$ penalties (30--49\,s per fit against about 2\,s for
+$\ell_2$, for the same AP) and kernel SVM. v0.3 is an ensemble of already tuned
+members and runs no new search. v0.4 keeps 30 trials but cuts the cost of each
+in three declared ways that can only weaken its search (\texttt{docs/10},
+L4.1).
 
 \begin{table}[htbp]
   \centering

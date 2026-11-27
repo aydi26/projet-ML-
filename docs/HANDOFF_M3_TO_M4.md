@@ -52,10 +52,12 @@ search, the refit and the bootstrap for you.
 
 Rules the harness assumes (doc 07 §2):
 
-- the **same 30 trials × 4 rolling-origin folds** as every other family;
+- **30 trials × 4 rolling-origin folds** for tuned v0.4 configurations;
+  v0.3 runs no new search;
 - the search objective is the **mean AP on the folds**; validation scores the
   refitted winner **once**;
-- the test block is never loaded (it is dropped in `load_experiment_data`).
+- the test block is excluded from the returned train/validation analysis frames,
+  although the loader currently reads test dates for a temporal-order assertion.
 
 ## 4. Three traps
 

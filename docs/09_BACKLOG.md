@@ -36,12 +36,12 @@ chasing the third decimal of a score.
 |---|---|---|---|---|---|---|---|
 | B01 | Fill `00_PROJECT_CHARTER.md` | Milestone 1 · 15 % | P0 | | O | — | ☒ |
 | B02 | Complete the data dictionary incl. availability-at-decision | Milestone 2, leakage cap | P0 | | O | B01 | ☒ |
-| B03 | Freeze `04_LEARNING_TESTING_PLAN.md` | leakage cap | P0 | | C | B02 | ◑ |
+| B03 | Freeze `04_LEARNING_TESTING_PLAN.md` | leakage cap | P0 | | C | B02 | ☑ |
 | B04 | Implement the leakage guards and their tests | criterion 2 · 5 pts | P0 | | C | B03 | ☑ |
 | B05 | Data quality report | Milestone 2 · 25 % | P1 | | O | B02 | ☒ |
 | B06 | Preprocessing + written justifications | Milestone 2 · 25 % | P1 | | O | B05 | ☒ |
 | B07 | Baseline + calibration | Milestone 2 · 25 % | P1 | | C | B06 | ☑ |
-| B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | C | B01 | ◐ |
+| B08 | Verified SOTA benchmarks (≥3) | Step 2.4 | P1 | | C | B01 | ☑ |
 | B09 | AutoML v0.1 | Step 2.5 | P1 | | R | B07 | ☑ |
 | B10 | Evaluation protocol frozen | criterion 6 · 3 pts | P0 | | R | B03 | ☑ |
 | B11 | Limitations of v0.1 | Step 3.1 | P1 | | R | B09 | ☑ |
@@ -63,8 +63,8 @@ Status: ☐ not started · ◐ in progress · ◑ mostly done · ☑ done
 
 Statuses updated 2026-11-27 from the repository: B04 from `tests/test_leakage.py`,
 B07 from `docs/05`, B14–B15 and B21 from `docs/11` and `src/evaluation/`, B16–B17
-from `scripts/check_compliance.py` (P-2 and A-2 still open). B03 stays ◑ because
-two inconsistencies of doc 04 are still with Module 2 (doc 07 §7).
+from `scripts/check_compliance.py` (P-2 and A-2 still open). B03 and B08 were
+marked ☑ after the doc 04 corrections and verified benchmark completion.
 
 **Effort estimates were not recorded at planning time**, and the column is left
 empty rather than filled after the fact: a retrospective estimate would only

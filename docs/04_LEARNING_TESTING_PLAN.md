@@ -132,7 +132,7 @@ Fold indices address `train_frame(df)`, not the full cohort frame.
 
 | Mechanism | How it is applied | How it is detected |
 |---|---|---|
-| Regularisation | tune penalties and capacity against the 2015-H1 validation block | train/validation PR-AUC gap |
+| Regularisation | tune penalties and capacity on the four forward-chaining folds within the training block; use 2015-H1 to score the refitted selection | train/validation PR-AUC gap |
 | Early stopping | stop only against the validation fold, never on test | validation curve turning up |
 | Model capacity limits | compare low-, medium- and high-capacity variants in advance | learning and validation curves |
 | Cross-validated selection | select hyperparameters from four forward-chaining folds | variance across folds |
@@ -187,15 +187,15 @@ every vector, state the control, and name the automated test that enforces it.
 | Secondary metrics | ROC-AUC, recall, precision, F1 at the validation-selected threshold, Brier score and confusion matrix |
 | Uncertainty quantification | 1,000 test-row bootstrap resamples plus repeated seeds |
 | Number of seeds | 42, 43 and 44 |
-| Hyperparameter budget | 30 trials per model family: baseline, v0.2, v0.3 and v0.4 |
+| Hyperparameter budget | 30 trials per tuned family/component (see `docs/07_EVALUATION_PROTOCOL.md`); the Week-2 baseline (`C = 1`) is fixed and receives no search |
 | Decision rule for "model A beats model B" | the 95% bootstrap interval for the PR-AUC difference excludes zero and A improves over B in at least two of the three seeds |
 
 > The last row matters. Decide **now** what counts as a real difference.
 > Without it, you will declare a winner on the third decimal of a single run,
 > and the grader will ask whether the intervals overlap.
 
-`docs/07_EVALUATION_PROTOCOL.md` is still a template, so **this table is the
-binding record** until Module 3 fills it; the two must not disagree.
+`docs/07_EVALUATION_PROTOCOL.md` records the detailed search and selection
+protocol; this table is its frozen summary, and the two must remain consistent.
 
 ---
 
@@ -211,6 +211,7 @@ irreproducible.
 | 2026-11-25 | Rolling-origin folds now require split labels, use a fixed six-month validation window, and index `train_frame(df)`. | Without a `split` column the previous implementation let fold 4 validate on the held-out vintages; equal-split validation blocks also made fold 1 train on under a thousand loans. |
 | 2026-11-25 | Guard table: vector 4 downgraded to "cannot be checked", vector 8 to "implemented, not yet executed". | `member_id` is 100 % empty so no borrower key exists, and the duplicate guard was vacuous while `id` was part of the comparison. |
 | 2026-11-25 | Disclosure, no protocol change: the first Week-1 draft scored the lender's grade and interest rate on the test block (ROC-AUC 0.670 / 0.681), and some missingness and grade default rates were computed over the whole cohort. | Reports now use validation for the references and the training block for label statistics (`scripts/report_stats.py`). |
+| 2026-11-27 | Clarified that regularisation is tuned on the four training-block folds and that the Week-2 baseline (`C = 1`) is fixed, not a 30-trial search family. | Aligns the frozen summary with the applied protocol in `docs/07_EVALUATION_PROTOCOL.md`: 2015-H1 scores the refitted selection, while the 30-trial budget applies to tuned families/components. |
 
 No model had been fitted when the protocol changes above were made, so no
 reported result depends on the superseded protocol.

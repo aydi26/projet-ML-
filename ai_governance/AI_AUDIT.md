@@ -127,9 +127,34 @@ pd.read_csv(
 **Verification status**
 > The test passed in the focused suite. Status: drafted with AI assistance; reviewed and accepted by O on 2026-11-21.
 
-### A-2 — **C** · Splitting, leakage or statistical assumptions
-*TODO(C): flaws 4, 7 or 8 — a random split on ordered data, feature selection
-on the full dataset, or a test applied without checking its assumptions.*
+### A-2 — **C** · Fold-level permutation advice did not establish its assumptions
+
+- **Author:** C (drafted with AI assistance; reviewed by C on 2026-11-27) · **Date:** 2026-11-27 · **Module:** 2
+- **Severity:** moderate (could produce an unsupported inferential claim; no p-value or winner was reported)
+- **Location:** `ai_governance/prompts/P-2_statistical-test-assumptions.md`; the affected decision is the fold-level comparison described in `docs/04_LEARNING_TESTING_PLAN.md` §2.3
+- **Related prompt:** P-2
+
+**What the AI produced**
+> "Use a paired, exact permutation test on the four fold-wise paired differences (one-sided if the direction is specified). Wilcoxon signed-rank is another option, but n=4 makes power and assumptions especially weak. Expanding-window folds are overlapping and temporal, so a test declares only limited evidence—consider a block/time-series bootstrap or state that the data do not support a confident claim."
+
+The answer did flag weak power and temporal overlap. The issue is that it
+nevertheless led with an exact fold-level permutation test before establishing
+the assumptions that would make its p-value interpretable.
+
+**Why it is wrong — root cause**
+> The four folds are chronological forward-chaining windows, not four exchangeable independent replications: their training sets expand and overlap, and the outcomes drift over time. An exact permutation/sign-flip test on their four scores would require exchangeability under the null (or an appropriate symmetry assumption); a paired t-test would additionally require defensible distributional and independence assumptions. Those assumptions were not established. The constrained follow-up rejected both tests as a winner-selection rule and kept the fold scores descriptive.
+
+**How we detected it**
+> Compared the recommendation with the actual fold construction in `src/validation/splits.py::rolling_origin_folds` and the four-window table in `docs/04_LEARNING_TESTING_PLAN.md` §2.3. The registered comparison procedure in `docs/07_EVALUATION_PROTOCOL.md` §§2.3–2.4 instead uses a paired bootstrap on the same validation rows and three seeds.
+
+**Measured impact**
+> No p-value was calculated and no model was selected from a fold-level significance test, so no reported score or model decision was changed. The documented train/validation prevalences are 13.25% and 15.12% (a 1.87 percentage-point difference); this confirms temporal distribution change but is not a measurement of permutation-test error or AP bias. The initial generic split response and the calculation are also preserved in the transcript; that response included a temporal-data caveat and is not reported as an outright false recommendation.
+
+**Fix applied**
+> The constrained response rejects the fold-level t-test and permutation test for declaring a winner. Fold scores remain descriptive. For validation model comparisons, follow the existing paired-bootstrap decision rule and report its scope: row resampling estimates validation sampling variability and does not itself account for temporal dependence or unobserved repeated borrowers. A month/block-respecting analysis would be needed if that dependence is material; no such result is claimed here.
+
+**Regression guard**
+> Protocol review: `docs/04_LEARNING_TESTING_PLAN.md` §2.3 and `docs/07_EVALUATION_PROTOCOL.md` §§2.3–2.4. `tests/test_splits.py` checks chronology and the frozen split boundaries; it does not automatically validate arbitrary statistical tests. No test-block data was accessed for this finding.
 
 ### A-3 — **R** · Fold scores over different windows made the ensemble look better
 
@@ -420,6 +445,57 @@ reorder a ranking.
 
 ---
 
+### A-7 — **C** · Synthetic loan benchmark was not comparable to real Lending Club
+
+- **Author:** C (drafted with AI assistance; pending review by C) · **Date:** 2026-11-27 · **Module:** 2
+- **Severity:** minor (would change the interpretation, not our measured results)
+- **Location:** `docs/06_SOTA_BENCHMARKS.md`, benchmark #3
+- **Related prompt:** PROMPT_LOG disclosure row, “Module 2 SOTA benchmark research”
+
+**What the AI produced**
+
+AI-assisted source discovery surfaced Zhang et al. (2025) and the abstract's
+XGBoost ROC-AUC of 0.9714 as a possible loan-default benchmark.
+
+**Why it needed qualification — root cause**
+
+The abstract reports the score but does not make the dataset's synthetic
+construction prominent. A high score on a loan-default-labelled dataset is not
+evidence of performance on observed Lending Club loans. A stratified random
+split also does not test temporal generalization. Neither fact, on its own,
+proves target leakage.
+
+**How we detected it**
+
+The full publisher PDF was opened and checked. Its data section describes a
+synthetic dataset inspired by a Kaggle credit-risk dataset and synthetic-row
+generation with SMOTENC; Table 2 reports the 0.9714 ROC-AUC.
+
+**Measured impact**
+
+The score itself was verified and unchanged. Its status changed from an
+unqualified candidate to **not comparable**; it is not used to set a numeric
+performance range or to predict our result.
+
+**Fix applied**
+
+`docs/06_SOTA_BENCHMARKS.md` identifies the synthetic data and random holdout,
+marks the result non-comparable, and states that the paper does not establish
+target leakage. No project rows were loaded or scored, and no final-test metric
+was used for this benchmark analysis.
+
+**Regression guard**
+
+> The benchmark table requires the dataset, split protocol, metric and source
+> table alongside every number; a source is not classified as comparable from
+> its abstract or headline score alone.
+
+**Verification status**
+> Full-text dataset details and Table 2 were checked against the publisher PDF.
+> Drafted with AI assistance; pending review by C.
+
+---
+
 ## Summary table
 
 Fill this in as entries are added; it is what a grader reads first.
@@ -428,10 +504,11 @@ Fill this in as entries are added; it is what a grader reads first.
 |---|---|---|---|---|---|
 | A-1 | Mixed ID types break Parquet cohort caching | O | major | cohort build fails -> mixed ID string round-trips; full cohort rebuild succeeds | `test_build_cohort_caches_mixed_id_chunks_as_strings` |
 | A-5 | Unverified features passed the Lending Club selector | O | major | 105 selected, 77 unverified -> 6 default, 0 unverified | `test_lending_club_features_require_timing_review` |
-| A-2 | | C | | | |
+| A-2 | Fold-level permutation advice did not establish its assumptions | C | moderate | Exact permutation suggested for four chronological folds -> rejected after assumption review; no p-value or winner reported | `docs/04` §2.3, `docs/07` §§2.3–2.4; `tests/test_splits.py` checks chronology only |
 | A-3 | Fold scores over different windows made the ensemble look better | R | major | stacking +0.0042 on folds as printed (3 vs 4 windows) -> +0.0014 on matched windows; validation -0.0014 [-0.0022, -0.0007] | `test_leaderboard_shows_how_many_folds_each_cv_mean_covers` |
 | A-4 | AI-drafted architecture departed from the paper it cites | A | major | GELU instead of ReGLU, uniform pre-norm instead of the paper's first-layer removal, weight decay on every parameter -> all three corrected; 0.2501 -> 0.2486, i.e. noise, and kept for fidelity rather than for score | `test_the_first_block_drops_the_attention_normalisation` |
 | A-6 | A cited paper's claim was written as our finding, in the wrong direction | A | major | drafted "neural networks are systematically over-confident (Guo et al.)" -> measured under-confidence (mean predicted 0.1203 vs 0.1512 observed), shared with LightGBM and logreg, so attributable to the L1.2 prevalence shift and not the architecture; calibrators also moved from in-sample to 5-fold cross-fitted | `tests/test_metrics.py` (monotone vs isotonic effect on ranking) |
+| A-7 | Synthetic loan-default result was not comparable to real Lending Club | C | minor | XGBoost ROC-AUC 0.9714 verified in Table 2 -> retained only with synthetic-data and random-split caveats; not used as an OOT expectation | Full-text dataset description and Table 2; `docs/06` benchmark #3 |
 
 ---
 

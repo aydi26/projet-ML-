@@ -253,5 +253,21 @@
   ],
   "n_features_in": 21,
   "n_features_encoded": 45
+ },
+ "sensitivity_vs_grade": {
+  "metric": "pr_auc",
+  "difference": 0.020146,
+  "lower": 0.015872,
+  "upper": 0.023772,
+  "excludes_zero": true,
+  "n_boot": 1000
+ },
+ "sensitivity_vs_int_rate": {
+  "metric": "pr_auc",
+  "difference": -0.000695,
+  "lower": -0.005613,
+  "upper": 0.003704,
+  "excludes_zero": false,
+  "n_boot": 1000
  }
 }

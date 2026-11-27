@@ -39,10 +39,11 @@ Kick-off announced for **2026-11-09**, one week to fix business objectives and s
 
 ## Milestone 2 — Data Preparation and Baseline · 25 %
 
-**Status: ◐ in progress.** Split protocol frozen and corrected (maturity window added
-2026-11-25); preprocessing and leakage guards implemented. Baseline re-fitted on the corrected split (validation average precision 0.2095, loses to
-the Lending Club grade 0.2309 — see `docs/05`). Open: `docs/06` still has no verified
-benchmark entry, and notebooks 2.3-2.5 are still TODO stubs although docs 04-05 are written.
+**Status: ☑ delivered.** The split protocol is frozen and corrected (including the
+maturity window); preprocessing and leakage guards are implemented. The baseline
+was re-fitted on the corrected split (validation average precision 0.2095; see
+`docs/05`). `docs/06` now records three verified benchmark sources, and notebooks
+2.3–2.5 are complete and have been executed.
 
 Covers Step 2, points 1 to 4 of the guidelines.
 
@@ -56,10 +57,10 @@ Covers Step 2, points 1 to 4 of the guidelines.
 | Notebooks 2.1 → 2.5 | `notebooks/step2_standard_solutions/` | O (2.1–2.2), C (2.3–2.5) |
 
 **Exit criteria:**
-- [ ] Every preprocessing step has a written reason, not just a line of code.
-- [ ] The split protocol is decided, documented and enforced by a test.
-- [ ] A baseline number exists and is reproducible from a clean clone.
-- [ ] At least three published benchmark figures are recorded with their source.
+- [x] Every preprocessing step has a written reason, not just a line of code.
+- [x] The split protocol is decided, documented and enforced by a test.
+- [x] A baseline number exists and is reproducible from a clean clone.
+- [x] At least three published benchmark figures are recorded with their source.
 
 ---
 

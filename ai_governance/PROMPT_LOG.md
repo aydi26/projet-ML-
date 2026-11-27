@@ -37,7 +37,7 @@ The brief names the high-stakes decisions to document. Cover all three:
 | Topic | Entry | Author |
 |---|---|---|
 | Feature engineering & data leakage prevention | ☒ P-1 (+ P-5) | **O** (module 1) |
-| Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☐ P-2 | **C** (module 2) |
+| Statistical test selection and assumption checking (normality, collinearity, class imbalance) | ☒ P-2 | **C** (module 2) |
 | Model selection, hyperparameter tuning, and metric choice | ☒ P-3 | **R** (module 3) |
 | Out-of-course algorithm & comparison protocol | ☐ P-4 | **A** (module 4) |
 
@@ -113,13 +113,33 @@ verification notes.
 
 ### P-2 — **C** · Statistical test selection & assumption checking
 
-*TODO(C): write this entry using the template above.*
+- **Author:** C (drafted with AI assistance; reviewed by C on 2026-11-27) · **Date:** 2026-11-27 · **Tool:** Copilot SDK general-purpose agent; exact model/version not surfaced
+- **Module:** 2
+- **Decision at stake:** whether fold-level tests can support a model-selection claim, and whether a generic stratified split is appropriate for ordered loan data
+- **Raw transcript:** `prompts/P-2_statistical-test-assumptions.md` (controlled reproductions created on 2026-11-27; not a retained earlier conversation)
 
-Name the test you intend to use, list its assumptions (normality, equal
-variance, independence, collinearity), and demand a fallback for each one that
-might fail. This is the exact pattern Ruta et al. measured going from 32.5 % to
-92.5 %, so an entry here that shows the bare → constrained iteration is the
-strongest evidence available for this criterion.
+**Bare prompt (first attempt)**
+> "I have average-precision scores for two classifiers from four expanding-window, monthly cross-validation folds. Which statistical test should I use to declare one model better?"
+
+**What was wrong with the output**
+> The first answer led with an exact permutation test over the four fold-wise differences, while only generally warning that the folds were temporal and overlapping. It did not establish the exchangeability or symmetry needed for that test before recommending it. The constrained follow-up correctly rejected both that test and a paired t-test for declaring a winner from four ordered folds.
+
+**Constrained prompt (what we actually used)**
+> State the time boundaries, four forward-chaining training folds, temporal drift, unavailable borrower IDs, the existing paired validation-row bootstrap, the required assumptions, and the prohibition on using the later test block. The complete prompt and response are preserved in `prompts/P-2_statistical-test-assumptions.md`.
+> - **Schema:** loan-level binary outcome; the split and fold periods are fixed in `docs/04_LEARNING_TESTING_PLAN.md` §2.
+> - **Leakage boundary:** the later test block is not read or scored.
+> - **Assumptions to verify:** independence and approximate normality of paired differences for a paired t-test; exchangeability or symmetry for a paired permutation test; temporal dependence between forward-chaining folds; class prevalence when interpreting average precision. Equal variance is not a separate assumption for these paired tests, and feature collinearity is not an assumption of tests on fold-level metric differences.
+> - **Fallback:** treat fold scores as descriptive; use the pre-registered paired bootstrap on the same validation rows for validation comparisons, and disclose that row resampling does not model temporal or borrower dependence.
+> - **Output contract:** recommend no fold-level significance test unless its assumptions are defended, state what the validation bootstrap estimates, and provide a dependency-aware fallback.
+
+**Output: kept / rejected**
+> Rejected the initial exact-permutation recommendation and any paired t-test over the four folds as a winner-selection rule. Kept the constrained answer: use the protocol's paired validation bootstrap and seeds for validation comparisons; treat fold scores as descriptive. No fold-level p-value was calculated.
+
+**Human verification performed**
+> Verified the four chronological windows and expanding training sets in `src/validation/splits.py::rolling_origin_folds`, and the paired validation bootstrap and decision rule in `docs/07_EVALUATION_PROTOCOL.md` §§2.3–2.4 and `src/evaluation/metrics.py::compare`. The documented train and validation prevalences are 13.25% and 15.12%, a 1.87 percentage-point difference; this is descriptive evidence of drift, not an AP difference or proof of model bias. No test observations were accessed. Status: drafted with AI assistance; reviewed by C on 2026-11-27.
+
+**Landed in the repo at**
+> `ai_governance/AI_AUDIT.md` A-2; the transcript is preserved at `ai_governance/prompts/P-2_statistical-test-assumptions.md`. No model code or result was changed.
 
 ---
 
@@ -338,3 +358,10 @@ entry for it now, before you forget which parts.
 | 2026-11-17 | A | **Repository scaffolding** — the initial directory tree, document templates, test stubs and helper signatures (commit `3132c82`). | Structure checked against the brief's required archive layout; every template still carries its TODO markers, and `scripts/check_compliance.py` enforces the mandatory paths. | Reviewed and accepted by A | repository-wide |
 | 2026-11-21 | O | `plot_missingness`, `plot_class_balance`, `plot_target_over_time` (Wilson 95 % intervals), their unit tests, and notebook 2.1 §4.1. | Per-year positive rates recomputed from `data/interim/cohort.parquet`; unit tests pass. | Reviewed and accepted by O, 2026-11-21 | `src/utils/plotting.py`, `tests/test_plotting_m1.py`, `report/figures/target_over_time.png` |
 | 2026-11-27 | A | **Module 4 results and analysis** — the v0.4 run and its interpretation, the calibration and diversity measurements, `scripts/run_final_test.py`, `scripts/report_figures.py`, `scripts/report_numbers.py`, notebook 3.4, sections 5–6 of `docs/11_ALGORITHM_CARD_DL.md`, the v0.4 block of `docs/10_LIMITATIONS_LOG.md` (L4.1–L4.7), and the week-3 and week-4 deliverables. | Every figure is printed from `experiments/results/` by `scripts/report_numbers.py` rather than transcribed. The final-test script was rehearsed on validation before the single test scoring, and its v0.3 path reproduced the recorded run to six decimals (0.261302). Two drafted claims were refuted by measurement and corrected: **A-6** (the Guo et al. over-confidence direction) and **L4.6** (the ~0.96 floor under residual correlation). The diversity hypothesis that motivated the version was measured and **refuted**, and reported as such (L4.7). 150 tests pass. | To be reviewed and signed by A; L4.6 raised with R | `docs/10`, `docs/11`, `scripts/run_final_test.py`, `scripts/report_figures.py`, `scripts/report_numbers.py`, `report/latex/week{3,4}_*.tex`, `ai_governance/AI_AUDIT.md` A-6 |
+| 2026-11-27 | C | **Module 2 governance reproduction** — P-2 records a controlled AI exchange on statistical-test selection; A-2 documents why the initial fold-level permutation recommendation was not used. | Verified the fold windows and paired-bootstrap protocol against source/docs; recalculated the 1.87 percentage-point train-validation prevalence difference from documented rounded rates. No p-value, model comparison, or test-block access. | Reviewed by C, 2026-11-27 | `ai_governance/prompts/P-2_statistical-test-assumptions.md`, `ai_governance/AI_AUDIT.md` A-2 |
+| 2026-11-27 | C | **Module 2 SOTA benchmark research** — AI-assisted discovery and synthesis of three credit-scoring/default papers for `docs/06`; values were taken from Lessmann et al. Table 4, Cui et al. Table 2, and Zhang et al. Table 2, not from model memory. | Opened the full text of all three papers; checked metrics, dataset descriptions, feature scope and split protocols against the corresponding sections/tables. The synthetic dataset in Zhang et al. is explicitly marked non-comparable; no literature AP range or test-block inference was invented. | Reviewed and accepted by C, 2026-11-27 | `docs/06_SOTA_BENCHMARKS.md`, `report/latex/references.bib`, `ai_governance/AI_AUDIT.md` A-7 |
+| 2026-11-27 | C | **Module 2 learning/testing, baseline/calibration, and benchmark notebooks** — completed notebooks 2.3–2.5 using validation-plan documentation, synthetic guard fixtures, the saved Week 2 baseline record, and verified benchmark sources. | Executed all three notebooks end to end: 20 code cells completed with no errors or remaining TODOs. No project cohort was loaded, no model was refit, and no test-block observations were read or scored. | Reviewed and accepted by C, 2026-11-27 | `notebooks/step2_standard_solutions/2.3_learning_testing_plan.ipynb`, `2.4_baseline_and_calibration.ipynb`, `2.5_sota_benchmarks.ipynb` |
+| 2026-11-27 | C | **Module 2 plan consistency corrections** — aligned regularisation selection and the Week-2 baseline budget in `docs/04` with the applied protocol. | Checked the four train-only folds, validation scoring, and fixed `C = 1` baseline against `docs/05` and `docs/07`; no test-block observations were accessed. | Reviewed and accepted by C, 2026-11-27 | `docs/04_LEARNING_TESTING_PLAN.md` |
+| 2026-11-27 | C | **Module 2 milestone closure** — updated the Module 2 milestone status and only backlog items B03/B08 (plus their directly related status note). | Marked the completed milestone exit criteria, B03 and B08; verified against the delivered plan, benchmark sources, and executed notebooks. No project data was loaded or scored. | Reviewed and accepted by C, 2026-11-27 | `docs/MILESTONES.md`, `docs/09_BACKLOG.md` |
+| 2026-11-27 | C | **Module 3 PR #25 review** — reviewed the merged `module-3-final-fixes` diff against its `main` base and drafted two review comments. | Source inspection found that the new notebook cells call a loader that reads the cohort and test-date metadata, and the report's uniform 30 × 4 budget claim contradicts its v0.3 no-search statement. No project data was loaded or scored; comments were not posted. | Pending review by C | `#25`, `src/automl/experiment.py`, `report/latex/main.tex`, notebooks 2.6 and 3.1–3.3 |
+| 2026-11-27 | C | **Correction of Module 3 PR review findings** — updated the report, handoff, and Module 3 notebooks to describe the test boundary and search budget precisely. | Replaced absolute test-never-loaded wording with an explicit caveat that `load_experiment_data()` reads test dates for a temporal assertion while returning no test rows. Replaced the report-wide 30 × 4-every-family claim with the distinction between tuned v0.1/v0.2/v0.4 searches and v0.3, which runs no new search. JSON and whitespace checks pass; no test rows were scored. | Pending review by C | `report/latex/main.tex`, `docs/HANDOFF_M3_TO_M4.md`, `notebooks/step2_standard_solutions/2.6_automl_v0.1.ipynb`, `notebooks/step3_improved_automl/3.1_limitations_of_v0.1.ipynb`, `3.2_automl_v0.2_advanced.ipynb`, `3.3_automl_v0.3_ensemble.ipynb` |
