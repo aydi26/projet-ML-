@@ -88,7 +88,9 @@ def test_the_reused_search_supplies_the_parameters_not_a_new_study(monkeypatch):
         lambda rid: {
             "best_params": {"d_token": 32, "n_blocks": 1},
             "best_score": 0.2, "search_seed": 42, "window_score_metric": "pr_auc",
-            "trials": [], "budget": {},
+            # 30 entries, matching the n_trials asked for below: the reuse
+            # branch now refuses a record whose budget differs from the request.
+            "trials": [{}] * 30, "budget": {},
         },
     )
     # Stop right after the branch, before any fitting happens.
@@ -105,6 +107,33 @@ def test_the_reused_search_supplies_the_parameters_not_a_new_study(monkeypatch):
             train_time=pd.Series(pd.to_datetime(["2013-01-01"])),
         )
     assert not called, "a later seed started its own search"
+
+
+def test_a_recorded_search_is_refused_when_the_trial_budget_differs(monkeypatch):
+    """The record is keyed on feature set and date, not on the budget.
+
+    Without this guard, re-running at `--trials 50` would silently reuse a
+    30-trial search and then write 50 into the run config -- a reproducibility
+    claim the artefacts would contradict.
+    """
+    import pandas as pd
+
+    monkeypatch.setattr(
+        v0_4, "load_results",
+        lambda rid: {
+            "best_params": {"d_token": 32, "n_blocks": 1},
+            "best_score": 0.2, "search_seed": 42, "window_score_metric": "pr_auc",
+            "trials": [{}] * 30, "budget": {},
+        },
+    )
+    with pytest.raises(ValueError, match="30 trials but 50 were requested"):
+        v0_4.run(
+            pd.DataFrame({"a": [1.0]}), np.array([0]),
+            pd.DataFrame({"a": [1.0]}), np.array([0]),
+            cv=[], n_trials=50, seed=v0_4.SEEDS[0], columns=(["a"], []),
+            feature_set="extended", references={}, date="20261126",
+            train_time=pd.Series(pd.to_datetime(["2013-01-01"])),
+        )
 
 
 def test_the_predecessor_is_the_version_it_claims_to_improve_on():

@@ -46,10 +46,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.automl.experiment import (  # noqa: E402
-    feature_columns,
-    load_experiment_data,
-)
+# Deliberately NOT load_experiment_data: it drops the test block at load, which
+# is right for every other entry point and wrong for this one. This script
+# builds its blocks from the cohort directly, so the test rows are present on
+# purpose and in exactly one place.
+from src.automl.experiment import feature_columns  # noqa: E402
 from src.config import RESULTS, SEED  # noqa: E402
 from src.data.cohort import load_cohort  # noqa: E402
 from src.evaluation.metrics import bootstrap_ci, compare, evaluate  # noqa: E402

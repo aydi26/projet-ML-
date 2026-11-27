@@ -243,9 +243,20 @@ def run(
     #     so a restart costs only the fits that had not completed.
     try:
         record = load_results(_search_rid(feature_set, date))
+        recorded_trials = len(record["trials"])
+        if recorded_trials != n_trials:
+            # The record is keyed on feature set and date, not on the budget,
+            # so without this a `--trials 50` re-run would quietly reuse a
+            # 30-trial search and report 50 in its config.
+            raise ValueError(
+                f"The recorded search for {feature_set!r} on {date} has "
+                f"{recorded_trials} trials but {n_trials} were requested. Use a "
+                f"new --date to search again at the new budget, or pass "
+                f"--trials {recorded_trials} to reuse this one."
+            )
         best_params = record["best_params"]
         print(f"  [search] reusing the recorded seed-{record['search_seed']} search, "
-              f"{len(record['trials'])} trials "
+              f"{recorded_trials} trials "
               f"(best window {record['window_score_metric']} {record['best_score']:.4f})")
     except FileNotFoundError:
         if seed != SEEDS[0]:
