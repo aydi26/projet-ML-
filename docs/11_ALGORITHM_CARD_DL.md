@@ -455,11 +455,33 @@ its own. There is no weight at which v0.4 contributes.
 with very different inductive biases — a linear scorecard, gradient-boosted
 trees, and attention over feature tokens — land within 0.012 AP of each other
 and flag substantially the same loans. The ceiling is in the signal available at
-origination, not in the capacity of the model applied to it. That is the same
-conclusion the feature-set comparison reaches from the other side: moving from
-the approved allowlist to the extended one is worth about 0.04 AP, while every
-model choice inside either set is worth under 0.012. **Buy features, not
-capacity.**
+origination, not in the capacity of the model applied to it.
+
+#### The approved feature set settles it
+
+L1.4 posed the test explicitly: *"if a higher-capacity family also stays at
+0.21, the cap is confirmed."* v0.4 is the highest-capacity model this project
+will build, and on Module 1's approved allowlist it scores **0.2096**.
+
+| On the approved set | AP | vs the week-2 baseline |
+|---|---|---|
+| Week-2 baseline (logreg, C = 1) | 0.2095 | — |
+| v0.1 tuned logreg | 0.2096 | +0.0000 |
+| v0.2 LightGBM | 0.2103 | +0.0008 |
+| v0.3 average | 0.2109 | +0.0014 |
+| **v0.4 FT-Transformer** | **0.2096** | **+0.0001 [−0.0013, +0.0014]** |
+| Lending Club `grade` | 0.2309 | +0.0214 |
+| Lending Club `int_rate` | 0.2517 | +0.0422 |
+
+Every version lies within 0.0014 of every other, and all of them lose to the
+lender's own grade by about 0.021. The transformer's early stopping fires at
+**epoch 0** — the holdout score peaks after the first pass and never improves
+again. Five fields, three of which are the same FICO number, give attention
+nothing to attend to.
+
+So the two sides agree: moving from the approved allowlist to the extended one
+is worth about 0.04 AP with the *same* algorithm, while every model choice
+inside either set is worth under 0.014. **Buy features, not capacity.**
 
 ### 6.2 Calibration
 
