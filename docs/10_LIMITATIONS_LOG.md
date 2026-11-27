@@ -420,7 +420,8 @@ independence floor of about 0.96) and the
 stacker is fitted on windows where they look more alike than they do once
 trained on the full history (L3.2). The fold scores even suggested a small
 gain that validation contradicts (L3.3), a reminder of why the decision rule
-reads validation, and why the test block is kept for the final model only.
+reads validation, and why the test block is kept until every selection is
+frozen (it was scored once, in week 4; doc 07 change log, 2026-11-27).
 
 On the approved features, the average beats the week-2 baseline in 3 of 3
 seeds, but by +0.0014 AP: a detectable difference, not a useful one. The
