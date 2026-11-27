@@ -229,23 +229,28 @@ def run(
     metric = _metric_fn("pr_auc")
     started = time.perf_counter()
 
-    if seed == SEEDS[0]:
+    # A recorded search is reused whatever the seed. Two reasons, and the
+    # second is the one that matters in practice:
+    #   * by design, the search runs once per feature set (module docstring);
+    #   * by necessity, a 50-minute search should not be repeated because a
+    #     refit was interrupted. The search is saved the moment it finishes,
+    #     so a restart costs only the fits that had not completed.
+    try:
+        record = load_results(_search_rid(feature_set, date))
+        best_params = record["best_params"]
+        print(f"  [search] reusing the recorded seed-{record['search_seed']} search, "
+              f"{len(record['trials'])} trials "
+              f"(best window {record['window_score_metric']} {record['best_score']:.4f})")
+    except FileNotFoundError:
+        if seed != SEEDS[0]:
+            raise RuntimeError(
+                f"v0.4 reuses the search of seed {SEEDS[0]}; run that seed first "
+                f"for feature set {feature_set!r}."
+            ) from None
         best_params, record = search(
             X_train, y_train, train_time, cv=cv, n_trials=n_trials, seed=seed,
             columns=columns, feature_set=feature_set, date=date,
         )
-    else:
-        # Declared in the module docstring: the search is not repeated per seed.
-        try:
-            record = load_results(_search_rid(feature_set, date))
-        except FileNotFoundError as exc:
-            raise RuntimeError(
-                f"v0.4 reuses the search of seed {SEEDS[0]}; run that seed first "
-                f"for feature set {feature_set!r}."
-            ) from exc
-        best_params = record["best_params"]
-        print(f"  [search] reusing the seed-{record['search_seed']} search "
-              f"(best window {record['window_score_metric']} {record['best_score']:.4f})")
 
     print(f"  [refit ] full training block, <= {MAX_EPOCHS} epochs, params {best_params}")
     model, p_valid, valid_ap = _fit_and_score(
