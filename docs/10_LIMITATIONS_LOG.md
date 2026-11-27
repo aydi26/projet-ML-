@@ -333,8 +333,30 @@ actually errs elsewhere is not assumed — it is measured with the same
 whichever way it comes out.
 
 ### Measured performance
-| Metric | Baseline | v0.3 | v0.4 | Δ vs baseline [95 % CI] |
+
+Validation block (2015-H1, 120,790 loans, chance AP 0.1512). Extended features.
+Primary metric averaged over seeds 42/43/44; secondary metrics at seed 42, since
+they are not averaged. **The test block was not read.**
+
+| Metric | Baseline (approved) | v0.3 stacking | **v0.4 FT-Transformer** | Δ v0.4 vs baseline [95 % CI] |
 |---|---|---|---|---|
+| Average precision (mean of 3 seeds) | 0.2095 | 0.2617 | **0.2512** | **+0.0417**, 3/3 seeds, every interval excluding zero (seed 42: +0.0432 [+0.0391, +0.0472]) |
+| Seed spread (max − min) | — (1 seed) | 0.0009 | **0.0027** | 3× v0.3's, and 170× v0.1's 1.6 × 10⁻⁵ |
+| ROC-AUC | 0.6230 | 0.6809 | 0.6719 | +0.0489 |
+| Brier | 0.1257 | 0.1217 | 0.1234 | −0.0023 (lower is better) |
+| ECE | 0.0165 | **0.0094** | 0.0309 | +0.0144 — v0.4 is the **worst**-calibrated version |
+| Fit time (seed 42) | 2 s | 44 s | 835 s | 417× the baseline |
+
+**Against the version it had to beat:** v0.4 − v0.2 LightGBM = **−0.0117**
+(−0.0100, −0.0117, −0.0133 per seed), **0 of 3 seeds won, every interval
+excluding zero**. Against `int_rate` the difference changes sign across seeds
+(+0.0010, −0.0009, −0.0017), which is no detectable effect; against `grade` it
+wins 3/3 by +0.0203. Full table and the reading: `docs/11` §6.
+
+**v0.4 does not improve on v0.3, and does not improve on v0.1 either.** It is
+reported as a negative result at equal trial count. Per Step 3.8 that is a valid
+outcome; the expectation was pre-registered in `docs/11` §4.3 before the run, and
+it was correct.
 
 ### Limitations identified
 
@@ -363,7 +385,7 @@ survive them.
 | v0.1 | tuned logreg / tree / linear SVM, 30 TPE trials | approved 0.2096; extended 0.2512 | approved +0.0000 [−0.0001, +0.0001]; extended +0.0416 [+0.0378, +0.0456] | no gain on approved; extended beats grade (3/3), ties int_rate |
 | v0.2 | random forest and LightGBM, same budget | approved 0.2103; extended 0.2629 (LightGBM) | approved +0.0007 (0/3 vs v0.1); extended +0.0533 [+0.0492, +0.0574] | no gain on approved; extended LightGBM beats v0.1, grade and int_rate (3/3 each) |
 | v0.3 | average and temporal stacking of logreg, RF, LightGBM; no search | approved 0.2109 (average); extended 0.2617 (stacking) | approved +0.0014 [+0.0004, +0.0024] (3/3); extended +0.0518 [+0.0479, +0.0559] | no improvement on v0.2: extended stacking loses to LightGBM 3/3; approved average beats the baseline 3/3 by a negligible +0.0014 |
-| v0.4 | | | | |
+| v0.4 | FT-Transformer (Gorishniy et al., NeurIPS 2021) from scratch, 30 trials at reduced per-trial cost | extended 0.2512 (mean of 3 seeds, range 0.2500–0.2527); approved pending | extended +0.0417 [+0.0391, +0.0472] (3/3) | **no improvement, as pre-registered**: loses to v0.2 LightGBM −0.0117 (0/3, every interval excluding zero), indistinguishable from v0.1 logreg (+0.0015 [−0.0004, +0.0034]) and from `int_rate` (sign changes across seeds); beats `grade` 3/3. The diversity premise that motivated it is **refuted** (L4.7), and it is the worst-calibrated version (ECE 0.0309) and 170× more seed-sensitive than v0.1 |
 
 ### If a version did not improve anything
 

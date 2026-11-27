@@ -36,11 +36,13 @@
 \setlength{\emergencystretch}{10em}
 
 % --- v0.4 numbers, filled from experiments/results/v0_4__summary-extended ---
-\newcommand{\vfourAP}{PENDING}
-\newcommand{\vfourLo}{PENDING}
-\newcommand{\vfourHi}{PENDING}
-\newcommand{\vfourVsTwo}{PENDING}
-\newcommand{\vfourWins}{PENDING}
+\newcommand{\vfourAP}{0.2512}
+\newcommand{\vfourLo}{0.2500}
+\newcommand{\vfourHi}{0.2527}
+\newcommand{\vfourVsBase}{$+$0.0417}
+\newcommand{\vfourVsGrade}{$+$0.0203}
+\newcommand{\vfourVsTwo}{$-$0.0117}
+\newcommand{\vfourWins}{3/3}
 
 \newenvironment{keypoint}
   {\par\smallskip\noindent\hrule\medskip\itshape\small}
@@ -156,7 +158,7 @@ v0.2 random forest               & 0.2566 & $+$0.0471 & $+$0.0257 & 3/3 \\
 \textbf{v0.2 LightGBM}           & \textbf{0.2629} & $+$0.0533 & $+$0.0320 & 3/3 \\
 v0.3 stacking                    & 0.2617 & $+$0.0521 & $+$0.0307 & 3/3 \\
 v0.3 average                     & 0.2598 & $+$0.0502 & $+$0.0289 & 3/3 \\
-v0.4 FT-Transformer              & \vfourAP & \vfourVsTwo & --- & \vfourWins \\
+v0.4 FT-Transformer              & \vfourAP & \vfourVsBase & \vfourVsGrade & \vfourWins \\
 \midrule
 Lending Club \texttt{grade}      & 0.2309 & --- & --- & --- \\
 Lending Club \texttt{int\_rate}  & 0.2517 & --- & --- & --- \\
@@ -164,7 +166,7 @@ Lending Club \texttt{int\_rate}  & 0.2517 & --- & --- & --- \\
 \end{tabular}
 \end{center}
 
-Three readings, in order of how much they matter.
+Four readings, in order of how much they matter.
 
 \textbf{The bar was never chance.} Every model here beats a random ranking by a
 wide margin, and that fact is uninformative. The bar is the lender's own
@@ -182,6 +184,19 @@ windows where the members look alike and applied where they do not, so it
 under-weights LightGBM. This is a negative result reported as a result, not
 buried: an ensemble that is tuned until it wins would have been the
 methodological failure.
+
+\textbf{The out-of-course algorithm lands on the linear model, not past it.}
+v0.4 averages \vfourAP\ over three seeds, against v0.1's tuned logistic
+regression at the same 0.2512, and loses to LightGBM by \vfourVsTwo\ with every
+seed's interval excluding zero (0/3). It clears \texttt{grade} in 3 of 3 seeds
+but not \texttt{int\_rate}, where the difference changes sign across seeds
+($+$0.0010, $-$0.0009, $-$0.0017) --- which is the definition of no detectable
+effect. The two means agreeing to five decimals is a coincidence and nothing is
+built on it; what is not a coincidence is the \emph{spread}. v0.1's three seeds
+span $1.6\times10^{-5}$ and v0.4's span $2.7\times10^{-3}$, about 170 times
+wider, because a convex objective reaches the same optimum from any
+initialisation and a 15-epoch neural fit does not. Equal average precision here
+does not mean equal reliability.
 
 \textbf{The feature allowlist costs more than any model choice.} On the
 approved set no version beats \texttt{grade} at all (\texttt{docs/10} L2.1), and

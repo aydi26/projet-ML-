@@ -351,21 +351,53 @@ victory is the methodological failure the brief sanctions.
 
 ## 6. Results and comparison
 
-⛔ **Blocked** — needs v0.1–v0.3.
+Per Step 3.8, against **both** the previous version and the baseline, at the
+equal budget fixed in `docs/07_EVALUATION_PROTOCOL.md` §2.1. Validation block,
+2015-H1, 120,790 loans, chance AP 0.1512. **The test block was not read for any
+number in this section.**
 
-Per Step 3.8, compare against **both** the previous version and the baseline, at
-the equal budget fixed in `docs/07_EVALUATION_PROTOCOL.md` §2.1.
+Seed 42 throughout for the secondary metrics, since those are not averaged;
+the primary metric also carries its mean over seeds 42/43/44.
 
-| Model | Primary [95 % CI] | Secondary | Brier / ECE | Train time |
-|---|---|---|---|---|
-| Baseline | | | | |
-| v0.3 | | | | |
-| **v0.4** | | | | |
+| Model | Primary: AP [95 % CI] | Mean over 3 seeds | ROC-AUC | Brier / ECE | Fit time |
+|---|---|---|---|---|---|
+| Baseline (week 2, **approved**) | 0.2095 [0.2055, 0.2139] | — (1 seed) | 0.6230 | 0.1257 / 0.0165 | 2 s |
+| v0.2 LightGBM (the model to beat) | 0.2627 [0.2572, 0.2681] | **0.2629** | 0.6814 | 0.1217 / 0.0112 | 407 s |
+| v0.3 stacking (previous version) | 0.2613 [0.2558, 0.2665] | 0.2617 | 0.6809 | 0.1217 / **0.0094** | 44 s |
+| **v0.4 FT-Transformer** | 0.2527 [0.2473, 0.2578] | **0.2512** | 0.6719 | 0.1234 / 0.0309 | 835 s |
 
-Use `src.evaluation.metrics.compare` for the interval on the **difference**, not
-two separate intervals: overlapping individual intervals do not imply the
-difference is insignificant, and non-overlapping ones are not required for it to
-be real.
+Note the Brier/ECE column disagrees with the AP column about who is best, and
+`compare` is the arbiter only of the ranking question. v0.3 is the
+best-calibrated model and the third-best ranker; v0.4 is the worst on both.
+
+The interval on the **difference**, from `src.evaluation.metrics.compare` on the
+same validation rows — not two separate intervals, because overlapping
+individual intervals do not imply the difference is insignificant and
+non-overlapping ones are not required for it to be real:
+
+| v0.4 vs | Mean difference | Per seed | Seeds beaten (interval excluding zero) |
+|---|---|---|---|
+| Baseline | **+0.0417** | +0.0432, +0.0413, +0.0405 | **3 / 3** |
+| Lending Club `grade` | **+0.0203** | +0.0218, +0.0200, +0.0191 | **3 / 3** |
+| Lending Club `int_rate` | −0.0005 | +0.0010, −0.0009, −0.0017 | 0 / 3 — **sign changes across seeds** |
+| v0.1 logreg | +0.0015 [−0.0004, +0.0034] (seed 42) | — | 0 / 3 — contains zero |
+| **v0.2 LightGBM** | **−0.0117** | −0.0100, −0.0117, −0.0133 | **0 / 3, every interval excluding zero** |
+
+**Verdict.** v0.4 beats the week-2 baseline and the lender's grade decisively,
+shows no detectable difference from the lender's interest rate or from v0.1's
+tuned logistic regression, and **loses to LightGBM in all three seeds with every
+interval excluding zero**. Step 3.8 does not require the out-of-course algorithm
+to win; it requires the comparison to be fair and reported. It is both.
+
+**One number that looks like a finding and is not.** v0.1's mean is 0.251193 and
+v0.4's is 0.251196. Nothing is built on that: it is a coincidence of averaging.
+What is real is the spread behind the means — v0.1's seeds span
+1.6 × 10⁻⁵ and v0.4's span 2.7 × 10⁻³, about **170× wider**, because a convex
+objective reaches the same optimum from any initialisation and a 15-epoch neural
+fit does not. The stopping epoch moved from 7 to 1 to 6 across the three seeds
+on identical hyperparameters. Equal average precision is not equal reliability,
+and for a model that would have to be re-fitted on new vintages that difference
+matters more than the 0.0117 it trails LightGBM by.
 
 ### 6.1 Reading of the result
 
