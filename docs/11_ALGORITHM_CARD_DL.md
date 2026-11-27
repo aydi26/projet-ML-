@@ -483,6 +483,33 @@ So the two sides agree: moving from the approved allowlist to the extended one
 is worth about 0.04 AP with the *same* algorithm, while every model choice
 inside either set is worth under 0.014. **Buy features, not capacity.**
 
+### 6.1b On the test block, scored once
+
+Everything above is validation. The test block (161,997 loans, 2015-H2, chance
+0.1470) was scored once by `scripts/run_final_test.py --confirm`, after all of
+it was frozen. v0.4's result there:
+
+| Comparison on test | Difference | Verdict |
+|---|---|---|
+| v0.4 AP | **0.2576** (lift 1.752×) | — |
+| vs week-2 baseline | +0.0502 [+0.0467, +0.0539] | beats it |
+| vs Lending Club `int_rate` | +0.0047 [+0.0004, +0.0088] | **barely** clears zero |
+| vs v0.2 LightGBM | **−0.0106** [−0.0126, −0.0085] | **loses**, as on validation |
+| vs v0.3 stacking | −0.0101 [−0.0121, −0.0083] | loses |
+
+The validation conclusion holds out of time: v0.4 loses to LightGBM by
+essentially the same margin (−0.0106 on test against −0.0117 on validation) and
+lands beside v0.1's logistic regression again (0.2576 against 0.2577, a third
+independent coincidence of the two).
+
+One difference from validation is worth flagging rather than claiming: against
+`int_rate`, v0.4 was indistinguishable on validation (+0.0010, interval
+containing zero) and clears zero on test by +0.0047 [+0.0004, +0.0088]. That
+lower bound is 4 ten-thousandths from zero. It is the weakest claim in this
+card, and it is not evidence that v0.4 improved — **every** score rises on the
+test block, including the lender's own untrained `grade` column (lift
+1.527× → 1.570×), because 2015-H2 is a more separable population than 2015-H1.
+
 ### 6.2 Calibration
 
 The expectation going in was Guo et al. (ICML 2017): modern neural networks are

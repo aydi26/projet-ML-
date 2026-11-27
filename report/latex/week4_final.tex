@@ -36,15 +36,15 @@
 \setlength{\emergencystretch}{10em}
 
 % --- test-block figures, written once from final_test__<date>.json ---------
-\newcommand{\testBaseline}{PENDING}
-\newcommand{\testVone}{PENDING}
-\newcommand{\testVtwo}{PENDING}
-\newcommand{\testVthree}{PENDING}
-\newcommand{\testVfour}{PENDING}
-\newcommand{\testGrade}{PENDING}
-\newcommand{\testRate}{PENDING}
-\newcommand{\testWinnerVsRate}{PENDING}
-\newcommand{\testWinner}{PENDING}
+\newcommand{\testBaseline}{0.2073}
+\newcommand{\testVone}{0.2577}
+\newcommand{\testVtwo}{0.2681}
+\newcommand{\testVthree}{0.2677}
+\newcommand{\testVfour}{0.2576}
+\newcommand{\testGrade}{0.2308}
+\newcommand{\testRate}{0.2529}
+\newcommand{\testWinnerVsRate}{$+$0.0152 [$+$0.0109, $+$0.0195]}
+\newcommand{\testWinner}{v0.2 LightGBM}
 
 \newenvironment{keypoint}
   {\par\smallskip\noindent\hrule\medskip\itshape\small}
@@ -130,24 +130,59 @@ three-seed repetition stays where it belongs, on validation.
 Model (test block, 2015-H2) & Avg.\ precision & vs \texttt{int\_rate} & Lift over chance \\
 \midrule
 Chance (block prevalence) & 0.1470 & --- & 1.000$\times$ \\
-Baseline (week 2)         & \testBaseline & --- & --- \\
-v0.1 logistic regression  & \testVone & --- & --- \\
-v0.2 LightGBM             & \testVtwo & --- & --- \\
-v0.3 stacking             & \testVthree & --- & --- \\
-v0.4 FT-Transformer       & \testVfour & --- & --- \\
+Baseline (week 2, approved) & \testBaseline & $-$0.0456 & 1.410$\times$ \\
+v0.1 logistic regression  & \testVone & $+$0.0048 & 1.753$\times$ \\
+\textbf{v0.2 LightGBM}    & \textbf{\testVtwo} & $\mathbf{+0.0152}$ & \textbf{1.824}$\mathbf{\times}$ \\
+v0.3 stacking             & \testVthree & $+$0.0148 & 1.821$\times$ \\
+v0.4 FT-Transformer       & \testVfour & $+$0.0047 & 1.752$\times$ \\
 \midrule
-Lending Club \texttt{grade}     & \testGrade & --- & --- \\
-Lending Club \texttt{int\_rate} & \testRate & --- & --- \\
+Lending Club \texttt{grade}     & \testGrade & $-$0.0221 & 1.570$\times$ \\
+Lending Club \texttt{int\_rate} & \testRate & --- & 1.720$\times$ \\
 \bottomrule
 \end{tabular}
 \end{center}
+
+\textbf{The answer is yes.} \testWinner{} reaches \testVtwo{} on loans it never
+saw, issued after every loan it was trained on, and beats the lender's own
+interest rate by \testWinnerVsRate{} --- an interval on the paired difference
+that excludes zero. Against \texttt{grade} the margin is $+$0.0373
+[$+$0.0335, $+$0.0414]. The research question set in week 1 is answered in the
+affirmative, out of time.
+
+\textbf{The validation ordering reproduced, which is the real test of the
+protocol.} v0.2 $>$ v0.3 $>$ v0.1 $\approx$ v0.4 $>$ \texttt{int\_rate} $>$
+\texttt{grade} $>$ baseline on test, exactly the order validation gave. Two
+honest refinements. v0.3 \emph{lost} to v0.2 on validation by a margin that
+excluded zero; on test the difference is $-$0.0004 [$-$0.0012, $+$0.0004] ---
+no detectable difference, so the week-3 conclusion that stacking does not beat
+its best member softens to "does not improve on it". And v0.1 and v0.4 sat
+just \emph{below} \texttt{int\_rate} on validation; on test they sit just above
+it, v0.4 by $+$0.0047 [$+$0.0004, $+$0.0088]. That interval barely clears zero
+and should be read as the weakest claim in this report.
+
+\begin{keypoint}
+Every score in the table is higher than its validation counterpart, and that is
+not the models generalising better than expected. The lender's \texttt{grade}
+is a fixed column that was never trained on anything, and its lift rises too,
+from 1.527$\times$ to 1.570$\times$. So does \texttt{int\_rate}, 1.665$\times$
+to 1.720$\times$. The 2015-H2 population is simply more separable than 2015-H1.
+Comparing raw average precision across the two blocks would have read as
+out-of-time improvement; the quantity that compares is lift over each block's
+own chance level, and even then the gain belongs to the block.
+\end{keypoint}
+
+\textbf{On the approved features the cap holds on test as well.} Every version
+lands between 0.2073 and 0.2086, none distinguishable from the week-2 baseline,
+and all of them lose to \texttt{grade} by about 0.023 and to \texttt{int\_rate}
+by about 0.045. The conclusion of §3 is therefore not an artefact of the
+validation block.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.92\textwidth]{w4_fig01_model_comparison_extended.png}
 \caption{Validation average precision across every version, with the lender's
-own assessment in orange. The test figures above are the single confirmation of
-this ordering, not a second selection opportunity.}
+own assessment as the two orange reference lines. The test figures above are the
+single confirmation of this ordering, not a second selection opportunity.}
 \end{figure}
 
 % ============================================================================

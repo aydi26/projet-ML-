@@ -173,8 +173,8 @@ def main() -> int:
         # Labelled from the record, not hardcoded: a rehearsal printed under a
         # "TEST block" heading is how a validation number ends up quoted as the
         # final result.
-        block = str(test.get("block", "?")).upper()
-        print(f"\n{'=' * 74}\n{block} block — {test['n_rows']:,} rows, "
+        scored_block = str(test.get("block", "?")).upper()
+        print(f"\n{'=' * 74}\n{scored_block} block — {test['n_rows']:,} rows, "
               f"{test['prevalence']:.4f} positive\n{'=' * 74}")
         for feature_set, block in test["feature_sets"].items():
             print(f"\n--- {feature_set} ---")
@@ -210,7 +210,7 @@ def main() -> int:
                     print(f"{LATEX_NAME.get(name, name)} & {m['pr_auc']:.4f} & {against} & "
                           f"{m['pr_auc'] / m['pr_auc_chance']:.3f}$\\times$ \\\\")
 
-                print(f"\n--- paired differences on the {block.lower()} block ---")
+                print(f"\n--- paired differences on the {scored_block.lower()} block ---")
                 for pair, c in block.get("pairs", {}).items():
                     verdict = "differs" if c["excludes_zero"] else "NO detectable difference"
                     print(f"  {pair:<24} {c['difference']:+.4f} "
