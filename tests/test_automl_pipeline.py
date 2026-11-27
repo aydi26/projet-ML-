@@ -126,7 +126,8 @@ def test_lower_is_better_metric_is_minimised(data):
 def test_leaderboard_shows_how_many_folds_each_cv_mean_covers():
     """AI_AUDIT A-3: a CV mean over 3 windows was read against one over 4.
 
-    The v0.3 stacking skips the first (hardest) window, so its CV mean looked
+    The v0.3 stacking skips the first window, which scores below the mean of
+    the later three, so its CV mean looked
     better than LightGBM's while validation showed the opposite. The fold count
     must be visible next to every CV mean.
     """

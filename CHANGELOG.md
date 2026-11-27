@@ -29,7 +29,7 @@ fixed, and what it did not, lives in `docs/10_LIMITATIONS_LOG.md`.
 | extended | 0.2629 | 0.2617 (stacking) | −0.0014 [−0.0022, −0.0007], loses 3/3 |
 | approved | 0.2103 | 0.2109 (average) | +0.0005 [−0.0001, +0.0012], wins 1/3 |
 ### Known limitations
-- L3.1 the members make the same errors (error correlation ≥ 0.995) → v0.4
+- L3.1 the members make the same errors (error correlation ≥ 0.995 against an independence floor of ≈ 0.96; 71–80 % of the riskiest decile shared, 10 % by chance) → v0.4
 - L3.2 the stacker is fitted on windows where the members look alike; L3.3 combination fold scores are not comparable with single models
 
 ## [v0.2] — 2026-11-26 — Advanced algorithms
