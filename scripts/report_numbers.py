@@ -37,6 +37,15 @@ MACRO = {  # version -> the week-4 macro that carries its test figure
     "v0_3": "testVthree", "v0_4": "testVfour",
     "lc_grade": "testGrade", "lc_int_rate": "testRate",
 }
+LATEX_NAME = {
+    "baseline": "Baseline (week 2)",
+    "v0_1": "v0.1 logistic regression",
+    "v0_2": "v0.2 LightGBM",
+    "v0_3": "v0.3 stacking",
+    "v0_4": "v0.4 FT-Transformer",
+    "lc_grade": "Lending Club \\texttt{grade}",
+    "lc_int_rate": "Lending Club \\texttt{int\\_rate}",
+}
 
 
 def _week2() -> dict:
@@ -64,6 +73,30 @@ def winners(feature_set: str) -> pd.DataFrame:
             "seeds": int(best.get("n_seeds", 0)) or None,
         })
     return pd.DataFrame(rows)
+
+
+def seed_mean_differences(feature_set: str, date: str) -> dict[str, dict]:
+    """v0.4's comparison against each reference, averaged over the seeds present.
+
+    The per-seed paired difference and the difference of the three-seed means
+    are two different statistics, and quoting one as the other is how a report
+    ends up with a number no run supports. This returns the mean of the paired
+    differences, and counts the seeds whose interval excludes zero in v0.4's
+    favour, which is what the "seeds won" column means.
+    """
+    out: dict[str, dict] = {}
+    runs = []
+    for seed in (42, 43, 44):
+        path = RESULTS / f"v0_4__ft_transformer-{feature_set}__seed{seed}__{date}.json"
+        if path.exists():
+            runs.append(json.loads(path.read_text(encoding="utf-8"))["compare"])
+    for reference in {k for run in runs for k in run}:
+        values = [run[reference]["difference"] for run in runs if reference in run]
+        wins = sum(1 for run in runs if reference in run
+                   and run[reference]["difference"] > 0 and run[reference]["excludes_zero"])
+        out[reference] = {"mean": sum(values) / len(values), "per_seed": values,
+                          "wins": wins, "n_seeds": len(values)}
+    return out
 
 
 def v0_4_detail(feature_set: str, date: str, seed: int = 42) -> dict | None:
@@ -108,23 +141,41 @@ def main() -> int:
 
         row = table.set_index("version")
         if feature_set == "extended" and "v0_4" in row.index:
+            # These must stay in step with the \newcommand block at the top of
+            # report/latex/week3_models.tex, and with the COLUMN each one sits
+            # in: \vfourVsTwo once occupied the "vs baseline" cell, which would
+            # have printed the model as worse than the baseline it beats 3/3.
             print("\n--- week-3 LaTeX macros ---")
             print(f"\\newcommand{{\\vfourAP}}{{{row.loc['v0_4', 'ap']:.4f}}}")
             print(f"\\newcommand{{\\vfourLo}}{{{row.loc['v0_4', 'lo']:.4f}}}")
             print(f"\\newcommand{{\\vfourHi}}{{{row.loc['v0_4', 'hi']:.4f}}}")
-            vs_two = run["compare"].get("v0_2")
-            if vs_two:
-                print(f"\\newcommand{{\\vfourVsTwo}}{{${vs_two['difference']:+.4f}$ "
-                      f"[${vs_two['lower']:+.4f}$, ${vs_two['upper']:+.4f}$]}}")
-                print(f"\\newcommand{{\\vfourWins}}{{{'yes' if vs_two['difference'] > 0 else 'no'}}}")
+            means = seed_mean_differences(feature_set, args.v0_4_date)
+            for macro, reference in (("vfourVsBase", "baseline"), ("vfourVsGrade", "grade"),
+                                     ("vfourVsTwo", "v0_2")):
+                if reference in means:
+                    value = means[reference]["mean"]
+                    print(f"\\newcommand{{\\{macro}}}{{${'+' if value >= 0 else '-'}$"
+                          f"{abs(value):.4f}}}")
+            if "grade" in means:  # the "seeds won" column is read against grade
+                print(f"\\newcommand{{\\vfourWins}}{{{means['grade']['wins']}/3}}")
 
     if args.final_test:
-        path = RESULTS / f"final_test__{args.final_test}.json"
-        if not path.exists():
-            print(f"\n(no test record yet: {path.name})")
+        # Accept a rehearsal too (`final_valid__<date>.json`), so the same
+        # tooling can inspect the dry run that precedes the single scoring.
+        candidates = [RESULTS / f"final_test__{args.final_test}.json",
+                      RESULTS / f"final_valid__{args.final_test}.json"]
+        path = next((p for p in candidates if p.exists()), None)
+        if path is None:
+            print(f"\n(no record yet: {' or '.join(p.name for p in candidates)})")
             return 0
+        print(f"\n[reading {path.name}]")
         test = json.loads(path.read_text(encoding="utf-8"))
-        print(f"\n{'=' * 74}\nTEST block — {test['n_rows']:,} rows, {test['prevalence']:.4f} positive\n{'=' * 74}")
+        # Labelled from the record, not hardcoded: a rehearsal printed under a
+        # "TEST block" heading is how a validation number ends up quoted as the
+        # final result.
+        block = str(test.get("block", "?")).upper()
+        print(f"\n{'=' * 74}\n{block} block — {test['n_rows']:,} rows, "
+              f"{test['prevalence']:.4f} positive\n{'=' * 74}")
         for feature_set, block in test["feature_sets"].items():
             print(f"\n--- {feature_set} ---")
             rate = block["models"].get("lc_int_rate", {}).get("pr_auc")
@@ -139,9 +190,31 @@ def main() -> int:
                         print(f"\\newcommand{{\\{MACRO[name]}}}{{{m['pr_auc']:.4f}}}")
                 best = max((n for n in block["models"] if n.startswith(("v0_", "baseline"))),
                            key=lambda n: block["models"][n]["pr_auc"])
-                print(f"\\newcommand{{\\testWinner}}{{{best}}}")
+                print(f"\\newcommand{{\\testWinner}}{{{LATEX_NAME.get(best, best)}}}")
                 if rate:
-                    print(f"\\newcommand{{\\testWinnerVsRate}}{{{block['models'][best]['pr_auc'] - rate:+.4f}}}")
+                    print(f"\\newcommand{{\\testWinnerVsRate}}{{${block['models'][best]['pr_auc'] - rate:+.4f}$}}")
+
+                # The table body, generated rather than typed: twenty cells of
+                # hand transcription is where a wrong number gets into a report.
+                print("\n--- week-4 table body (paste between \\midrule and \\bottomrule) ---")
+                chance = block["models"][best]["pr_auc_chance"]
+                print(f"Chance (block prevalence) & {chance:.4f} & --- & 1.000$\\times$ \\\\")
+                for name in ("baseline", "v0_1", "v0_2", "v0_3", "v0_4", "lc_grade", "lc_int_rate"):
+                    m = block["models"].get(name)
+                    if m is None:
+                        continue
+                    if name == "lc_grade":
+                        print("\\midrule")
+                    against = "---" if name == "lc_int_rate" or not rate \
+                        else f"${m['pr_auc'] - rate:+.4f}$"
+                    print(f"{LATEX_NAME.get(name, name)} & {m['pr_auc']:.4f} & {against} & "
+                          f"{m['pr_auc'] / m['pr_auc_chance']:.3f}$\\times$ \\\\")
+
+                print(f"\n--- paired differences on the {block.lower()} block ---")
+                for pair, c in block.get("pairs", {}).items():
+                    verdict = "differs" if c["excludes_zero"] else "NO detectable difference"
+                    print(f"  {pair:<24} {c['difference']:+.4f} "
+                          f"[{c['lower']:+.4f}, {c['upper']:+.4f}]  {verdict}")
     return 0
 
 
