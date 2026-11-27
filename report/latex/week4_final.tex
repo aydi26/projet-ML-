@@ -89,9 +89,19 @@ never saw, scored once.
 \section{The single test scoring}
 
 The test block --- 161{,}997 loans issued 2015-07 to 2015-12, 14.70\,\%
-charged off --- was read exactly once, by
+charged off --- was \emph{scored} exactly once, by
 \texttt{scripts/run\_final\_test.py -{}-confirm}, the only code in the
 repository that opens it.
+
+\textbf{To be exact about what ``once'' claims.} The block's size and its
+default rate are quoted above, and they are properties of the cohort fixed by
+the week-2 split definition and visible in the week-1 exploratory analysis ---
+the 14.70\,\% is needed at all only because it is the chance level any test
+figure must be read against. What was reserved is the thing that can be gamed:
+no model was ever scored on these rows, no selection consulted them, and nothing
+was changed after they were. Had we looked and then altered a hyperparameter, a
+feature set or a model choice, the block would have become a second validation
+set and this report would have to say so.
 
 What was frozen beforehand, and read from the record rather than retyped:
 
@@ -155,7 +165,8 @@ that test; only the interval on the difference is, and that is what
   \item \textbf{The binding constraint is the feature allowlist, not the
         model.} On Module 1's approved set --- five fields, of which three are
         the same FICO number --- no version beats the lender's grade at all,
-        and the whole v0.1 to v0.2 gain is $+$0.0009. On the extended set the
+        and the whole v0.1 to v0.2 gain is $+$0.0007 on the three-seed means.
+        On the extended set the
         same algorithms gain 0.04 to 0.05. The difference between the two
         feature sets is larger than the difference between the best and worst
         model inside either. Any further work should buy features, not capacity.

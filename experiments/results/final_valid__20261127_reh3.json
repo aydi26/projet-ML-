@@ -1,0 +1,175 @@
+{
+ "block": "valid",
+ "date": "20261127_reh3",
+ "seed": 42,
+ "n_rows": 120790,
+ "prevalence": 0.15124596406987334,
+ "feature_sets": {
+  "extended": {
+   "models": {
+    "lc_grade": {
+     "pr_auc": 0.230903,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.663983,
+     "roc_auc_chance": 0.5,
+     "brier": 0.142804,
+     "brier_chance": 0.128371,
+     "ece": 0.114683,
+     "accuracy": 0.772887,
+     "precision": 0.279053,
+     "recall": 0.316766,
+     "f1": 0.296716,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.2309031238732567,
+      0.2265458643409396,
+      0.23499419750438502
+     ]
+    },
+    "lc_int_rate": {
+     "pr_auc": 0.251744,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.674848,
+     "roc_auc_chance": 0.5,
+     "brier": 0.14234,
+     "brier_chance": 0.128371,
+     "ece": 0.115819,
+     "accuracy": 0.809305,
+     "precision": 0.304022,
+     "recall": 0.20231,
+     "f1": 0.24295,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.2517442812368345,
+      0.2466780804217368,
+      0.2566881078011942
+     ]
+    },
+    "v0_4": {
+     "pr_auc": 0.252708,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.671872,
+     "roc_auc_chance": 0.5,
+     "brier": 0.123413,
+     "brier_chance": 0.128371,
+     "ece": 0.030923,
+     "accuracy": 0.848754,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.2527077191621593,
+      0.24728426531959413,
+      0.25776181309980783
+     ]
+    }
+   },
+   "pairs": {
+    "v0_4_vs_lc_int_rate": {
+     "metric": "pr_auc",
+     "difference": 0.0009634379253247727,
+     "lower": -0.0038394097669224,
+     "upper": 0.0057507007672393615,
+     "excludes_zero": false,
+     "n_boot": 1000
+    }
+   }
+  },
+  "approved": {
+   "models": {
+    "lc_grade": {
+     "pr_auc": 0.230903,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.663983,
+     "roc_auc_chance": 0.5,
+     "brier": 0.142804,
+     "brier_chance": 0.128371,
+     "ece": 0.114683,
+     "accuracy": 0.772887,
+     "precision": 0.279053,
+     "recall": 0.316766,
+     "f1": 0.296716,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.2309031238732567,
+      0.2265458643409396,
+      0.23499419750438502
+     ]
+    },
+    "lc_int_rate": {
+     "pr_auc": 0.251744,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.674848,
+     "roc_auc_chance": 0.5,
+     "brier": 0.14234,
+     "brier_chance": 0.128371,
+     "ece": 0.115819,
+     "accuracy": 0.809305,
+     "precision": 0.304022,
+     "recall": 0.20231,
+     "f1": 0.24295,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.2517442812368345,
+      0.2466780804217368,
+      0.2566881078011942
+     ]
+    },
+    "v0_4": {
+     "pr_auc": 0.209608,
+     "pr_auc_chance": 0.151246,
+     "roc_auc": 0.623993,
+     "roc_auc_chance": 0.5,
+     "brier": 0.126531,
+     "brier_chance": 0.128371,
+     "ece": 0.032634,
+     "accuracy": 0.848754,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0,
+     "threshold": 0.5,
+     "prevalence": 0.151246,
+     "accuracy_majority": 0.848754,
+     "n": 120790,
+     "n_positive": 18269,
+     "pr_auc_ci": [
+      0.20960770392227165,
+      0.20560219242858319,
+      0.2139245086415961
+     ]
+    }
+   },
+   "pairs": {
+    "v0_4_vs_lc_int_rate": {
+     "metric": "pr_auc",
+     "difference": -0.042136577314562856,
+     "lower": -0.04691924530578605,
+     "upper": -0.03761576358828072,
+     "excludes_zero": true,
+     "n_boot": 1000
+    }
+   }
+  }
+ }
+}
