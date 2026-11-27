@@ -108,9 +108,14 @@ def _split_params(params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any
 
 def _fit_and_score(
     X_fit, y_fit, time_fit, X_score, y_score, *,
-    columns, params, seed, max_epochs, patience, metric,
+    columns, params, seed, max_epochs, patience, metric, verbose: bool = False,
 ):
-    """One fit at a stated budget, scored on rows the fit never saw."""
+    """One fit at a stated budget, scored on rows the fit never saw.
+
+    `verbose` is on for the refit and off for the 30 search trials: a refit on
+    the full training block runs for twenty minutes without printing anything
+    otherwise, which makes "still training" and "hung" look identical in a log.
+    """
     numeric, categorical = columns
     architecture, training = _split_params(params)
     model = deep.train(
@@ -123,6 +128,7 @@ def _fit_and_score(
         max_epochs=max_epochs,
         patience=patience,
         seed=seed,
+        verbose=verbose,
         **architecture,
         **training,
     )
@@ -256,7 +262,7 @@ def run(
     model, p_valid, valid_ap = _fit_and_score(
         X_train, y_train, train_time, X_valid, y_valid,
         columns=columns, params=best_params, seed=seed,
-        max_epochs=MAX_EPOCHS, patience=PATIENCE, metric=metric,
+        max_epochs=MAX_EPOCHS, patience=PATIENCE, metric=metric, verbose=True,
     )
     p_train = deep.predict_proba(model, X_train)
     point, lo, hi = bootstrap_ci(y_valid, p_valid, "pr_auc", n_boot=1000, seed=seed)
