@@ -33,13 +33,21 @@
 
 \graphicspath{{../figures/}}
 
+% Long \texttt{} identifiers (test names, module paths) are a single unbreakable
+% box and ran up to 5 cm into the margin, worst of all inside the leakage table.
+% Allow a line break after each underscore. Every \_ in this file sits inside a
+% \texttt{}, so this changes no character and no spacing — only where a long
+% identifier may wrap. 8 overfull boxes before, 4 after.
+\renewcommand{\_}{\textunderscore\allowbreak}
+
 \title{\textbf{Out-of-Time Default-Risk Ranking of 36-Month Lending Club
        Loans from Origination-Time Information Alone}\\[0.3em]
        \large Under a leakage-controlled protocol, the final model outranks
        the lender's own interest rate on later vintages}
+% No \and here: it makes "Group 1" the first author column and drops the
+% fourth name onto a line of its own. One centred block instead.
 \author{Group 1 \\[0.4em]
-  \small K. Oussama \and \small S. Cl\'ement \and
-  \small Richard K. \and \small V. Adrian}
+  \small K. Oussama \quad S. Cl\'ement \quad Richard K. \quad V. Adrian}
 \date{ESILV --- Machine Learning 2026 --- \today}
 
 \begin{document}
@@ -956,7 +964,8 @@ rather than at any one model.
 
 \textbf{Under perturbation, measured rather than predicted.} Stress tests run
 on v0.2 LightGBM, refitted on the training block and perturbed on validation
-(\texttt{src/evaluation/diagnostics.py::perturbation\_test}, notebook 4.1 \S6):
+(\texttt{src/\allowbreak evaluation/\allowbreak diagnostics.py::\allowbreak%
+perturbation\_test}, notebook 4.1 \S6):
 
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}
