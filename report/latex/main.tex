@@ -10,7 +10,7 @@
 %   - LaTeX earns +1 to +2 bonus points "according to the quality of your work".
 %
 % Compile:  latexmk -pdf main.tex        (or upload this folder to Overleaf)
-% Then:     copy the PDF to  report/Report_Group_XX.pdf
+% Then:     copy the PDF to  report/Report_Group_1.pdf
 % ---------------------------------------------------------------------------
 \documentclass[11pt,a4paper]{article}
 
@@ -33,25 +33,39 @@
 
 \graphicspath{{../figures/}}
 
-% Delete this macro before submitting — unresolved TODOs in a submitted report
-% read as an unfinished project.
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
-
-\title{\textbf{\todo{Project title}}\\[0.3em]
-       \large \todo{One-line subtitle stating the methodological claim}}
-\author{Group XX \\[0.4em]
-  \small \todo{Student 1} \and \small \todo{Student 2} \and
-  \small \todo{Student 3} \and \small \todo{Student 4}}
+\title{\textbf{Out-of-Time Default-Risk Ranking of 36-Month Lending Club
+       Loans from Origination-Time Information Alone}\\[0.3em]
+       \large Under a leakage-controlled protocol, the final model outranks
+       the lender's own interest rate on later vintages}
+\author{Group 1 \\[0.4em]
+  \small \textcolor{red}{[MISSING: full name 1]} \and
+  \small \textcolor{red}{[MISSING: full name 2]} \and
+  \small \textcolor{red}{[MISSING: full name 3]} \and
+  \small \textcolor{red}{[MISSING: full name 4]}}
 \date{ESILV --- Machine Learning 2026 --- \today}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-\todo{150--200 words, written LAST. State the business problem, the dataset,
-the protocol that controls leakage, the models compared, the headline result
-\emph{with its confidence interval}, and the main limitation. If the new model
-did not beat the baseline, say so here.}
+We rank accepted 36-month Lending Club loans by the risk of charge-off or
+default, using only information available at origination. The deliverable is a
+risk ranking that supports an underwriter, not an accept-or-reject rule. The
+cohort is individual loans from the 2012--2015 vintages, the last to reach full
+term by the snapshot: 589{,}249 resolved loans, 14.03\,\% defaults. The
+protocol is built against leakage: a point-in-time feature review, an
+out-of-time split (train 2012--2014, validation 2015-H1, test 2015-H2),
+preprocessing refitted inside four rolling-origin folds, and a test block
+scored once after all selection was frozen. Four AutoML versions are compared
+under an equal TPE budget, cross-checked against an exhaustive grid: v0.1
+(standard algorithms), v0.2 (random forest, LightGBM), v0.3 (averaging and
+stacking) and v0.4 (FT-Transformer). The final model is v0.2 LightGBM: test
+average precision 0.2681 [0.2634, 0.2732], against a chance level of 0.1470.
+On paired differences it beats the lender's own interest rate by 0.0152
+[0.0109, 0.0195] and its grade by 0.0373 [0.0335, 0.0414]. Three limits bound
+every figure: accepted loans only, so the estimand is the funded population;
+no borrower key, so group leakage is unmeasurable; and no cost ratio, hence no
+decision threshold.
 \end{abstract}
 
 \tableofcontents
@@ -96,8 +110,8 @@ assistance. That means a documented cohort and label, a field-by-field
 point-in-time review of which variables a lender could actually know at
 origination, preprocessing fitted only inside training folds, a temporally
 appropriate split, and a controlled comparison of model families under one
-frozen protocol. Each of these steps is where an unconstrained AI assistant
-tends to introduce silent leakage, and each is audited in
+frozen protocol. Each of these steps is a place where an unconstrained AI
+assistant tends to introduce silent leakage, and each is audited in
 \texttt{ai\_governance/AI\_AUDIT.md}.
 
 \subsection{Objectives and success criteria}
@@ -151,7 +165,7 @@ it induces. The versions form a chain: no version was written without a
 \paragraph{Baseline.} An $\ell_2$-penalised logistic regression with $C=1$ on
 the approved features, median imputation with missingness indicators,
 one-hot encoding and standardisation, all fitted inside the training block
-(\texttt{docs/05}). It is the bar every version must clear, beside two
+(\texttt{docs/05}). It is the bar every version must clear, alongside two
 references taken from the lender itself: \texttt{grade} and
 \texttt{int\_rate}, used as orderings and never as features.
 
@@ -241,11 +255,12 @@ These are properties of the methods, known before any score is read.
 We use the Lending Club accepted-loan snapshot
 \texttt{accepted\_2007\_to\_2018Q4.csv} published on Kaggle
 \citep{lendingclub_kaggle} (version~3, listed under CC0~1.0; the raw file is
-not redistributed). It contains 2{,}260{,}701 data lines and 151 columns, of which 2{,}260{,}668 are loans (33 are per-quarter funding aggregates),
-(1.68\,GB), issued between June 2007 and December 2018. The file is read in
-chunks; a 200{,}000-row sample alone used about 574\,MB of memory. The
-\texttt{id} column is read explicitly as a string, because pandas inferred it
-as an integer in some chunks and as a string in others
+not redistributed). It contains 2{,}260{,}701 data lines and 151 columns
+(1.68\,GB), of which 2{,}260{,}668 are loans and 33 are per-quarter funding
+aggregates. The loans were issued between June 2007 and December 2018. The
+file is read in chunks; a 200{,}000-row sample alone used about 574\,MB of
+memory. The \texttt{id} column is read explicitly as a string, because pandas
+inferred it as an integer in some chunks and as a string in others
 (\texttt{AI\_AUDIT.md}, A-1). The full file contains no duplicated IDs;
 exact duplicate rows were not tested.
 
@@ -258,7 +273,8 @@ exact duplicate rows were not tested.
   all reached their 36-month term by the snapshot. It gives the
   \textbf{589{,}249 loans (14.03\,\% defaults)} on which every model is
   trained, validated and tested (Section~\ref{sec:splitting}).
-\end{itemize} The label is $y=1$ for \texttt{Charged Off} or
+\end{itemize}
+The label is $y=1$ for \texttt{Charged Off} or
 \texttt{Default} and $y=0$ for \texttt{Fully Paid}. Loans that are still
 current or late have no final outcome; they are \emph{excluded}, not labelled
 negative. \texttt{Default} occurs only 40 times, so the positive class is
@@ -437,7 +453,7 @@ remain inside the training block. This follows decision D-5 in
       implementation caveat below. \\
     Preprocessing (fit before split) &
       Imputers, one-hot encoder and scaler stay in an unfitted Pipeline and
-      are cloned/refit per fold. &
+      are cloned and refitted per fold. &
       \texttt{test\_preprocessor\_is\_returned\_unfitted} and
       \texttt{test\_each\_fold\_refits\_from\_scratch} check the contract. \\
     Group (repeated entities) &
@@ -494,8 +510,8 @@ No hyperparameter is chosen on validation.
 $\times$ 4 folds}; the count is checked in every resulting configuration and
 run record (\texttt{n\_trials}, \texttt{n\_folds}). Families differ in how many
 knobs they have, not in the search budget for a tuned family. A family too slow
-for this budget was removed with its measured time rather than given fewer
-trials: $\ell_1$ penalties (30--49\,s per fit against about 2\,s for
+for this budget was removed, with its measured time recorded, rather than given
+fewer trials: $\ell_1$ penalties (30--49\,s per fit against about 2\,s for
 $\ell_2$, for the same AP) and kernel SVM. v0.3 is an ensemble of already tuned
 members and runs no new search. v0.4 keeps 30 trials but cuts the cost of each
 in three declared ways that can only weaken its search (\texttt{docs/10},
@@ -503,7 +519,7 @@ L4.1).
 
 \textbf{Why TPE and not a grid, and the grid as a check.} An exhaustive grid
 search gives each family a budget that grows with its number of knobs: four
-values for each of LightGBM's five knobs is already 1{,}024 configurations,
+values for each of LightGBM's five knobs already gives 1{,}024 configurations,
 34 times the 30 trials, and four values per knob is too coarse to find an
 optimum. The equal-budget rule therefore uses TPE trials. The v0.1 baselines
 are small enough for a grid, so one was run as a check on the TPE search
@@ -767,7 +783,7 @@ everywhere.
 
 \subsection{Evaluation and comparison with the baseline}
 
-The decision rule fixed in \texttt{docs/07} §2.4 is the interval on the
+The decision rule fixed in \texttt{docs/07} \S2.4 is the interval on the
 \emph{paired} difference, computed on the same rows. Two overlapping individual
 intervals are not that test --- pairing removes the variance the two models
 share, so a difference can be clearly non-zero while the individual intervals
@@ -842,7 +858,7 @@ vintages. Their figures are context, not a bar for this report:
     \includegraphics[width=\textwidth]{w4_fig01_model_comparison_extended.png}
     \caption{Validation average precision per version, whiskers spanning the
     three seeds. Dots rather than bars: the versions span 0.21--0.26, so on
-    the zero-based axis a bar chart requires they are indistinguishable.}
+    the zero-based axis a bar chart requires, they are indistinguishable.}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.48\textwidth}
@@ -875,7 +891,7 @@ land within 0.001 of the best, and the tuned $C$ reproduces the fixed-$C$
 baseline exactly on the approved set. More trials there would buy nothing. What
 we kept: the equal-budget rule, including where it was uncomfortable. v0.4
 could not afford 30 full-cost trials, so the trial \emph{count} was held and
-the cost of each trial was cut three declared ways (subsampled rows, 4 epochs,
+the cost of each trial was cut in three declared ways (subsampled rows, 4 epochs,
 one scoring window) --- all three of which make its search weaker, never
 stronger, so they cannot have inflated its result.
 
@@ -889,7 +905,7 @@ fold. No regularisation beyond these ranges was tried, so the gap is
 reported rather than tuned away.
 
 \textbf{Underfitting.} Visible only on the approved feature set, where five
-models spanning a fixed-$C$ logistic regression to a transformer agree within
+models spanning from a fixed-$C$ logistic regression to a transformer agree within
 0.0013 on test and all lose to the lender's grade. The response was not more
 capacity --- v0.4 is the proof that capacity does not help there --- but the
 extended feature set, which is worth 0.04 AP with the same algorithm.
@@ -911,7 +927,7 @@ specifically, a fold builder that refuses an untagged frame (it previously
 validated on held-out vintages when handed one), early stopping for v0.4 on a
 date-carved holdout from the \emph{end of training} rather than on validation,
 and a single guarded entry point to the test block. What we could not fix is
-recorded in Section~\ref{sec:discussion} below: group leakage cannot be
+recorded in Section~\ref{sec:threats} below: group leakage cannot be
 measured without a borrower identifier, and the snapshot has none.
 
 \subsection{Failure modes}
@@ -942,7 +958,7 @@ rather than at any one model.
 
 \textbf{Under perturbation, measured rather than predicted.} Stress tests run
 on v0.2 LightGBM, refitted on the training block and perturbed on validation
-(\texttt{src/evaluation/diagnostics.py::perturbation\_test}, notebook 4.1 §6):
+(\texttt{src/evaluation/diagnostics.py::perturbation\_test}, notebook 4.1 \S6):
 
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}
@@ -973,6 +989,7 @@ and the Brier score moves far less than the ranking throughout --- the
 probabilities are more robust than the ordering.
 
 \subsection{Threats to validity}
+\label{sec:threats}
 
 \textbf{Accepted loans only --- the selection bias we cannot correct.} The file
 contains funded loans. Every figure in this report is therefore valid for the
@@ -983,7 +1000,7 @@ control group to escape it.
 
 \textbf{Group leakage can be declared but not measured.} The snapshot has no
 borrower identifier: \texttt{member\_id} is 100\,\% empty and \texttt{id} is
-per loan. Using a fingerprint proxy --- employer title, zip, state, earliest
+per loan. Under a fingerprint proxy --- employer title, zip, state, earliest
 credit line --- between 738 and 3{,}916 groups cross the train/validation
 boundary, and their outcomes agree far more than chance (0.9175 against 0.8002
 under permutation). For a six-feature logistic regression this is immaterial;
