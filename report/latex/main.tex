@@ -456,7 +456,7 @@ remain inside the training block. This follows decision D-5 in
       rolling-origin CV on train only. &
       D-5 and \texttt{tests/test\_splits.py} pin the time order. Yearly drift
       and maturity censoring motivate this out-of-time design. See the
-      implementation caveat below. \\
+      test-boundary paragraph below. \\
     Preprocessing (fit before split) &
       Imputers, one-hot encoder and scaler stay in an unfitted Pipeline and
       are cloned and refitted per fold. &
@@ -864,7 +864,7 @@ vintages. Their figures are context, not a bar for this report:
     \includegraphics[width=\textwidth]{w4_fig01_model_comparison_extended.png}
     \caption{Validation average precision per version, whiskers spanning the
     three seeds. Dots rather than bars: the versions span 0.21--0.26, so on
-    the zero-based axis a bar chart requires, they are indistinguishable.}
+    the zero-based axis that a bar chart requires, they would be indistinguishable.}
   \end{subfigure}
   \hfill
   \begin{subfigure}[b]{0.48\textwidth}
