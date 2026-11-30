@@ -211,10 +211,10 @@ is uneven: A carries roughly as many commits as the other three together,
 partly because module 4 scores last and partly because the 2026-11-25 audit and
 the four weekly write-ups landed there.
 
-**Governance entries, as of 2026-11-27.** O has P-1, P-5, A-1 and A-5; R has
-P-3 and A-3; A has P-4, A-4 and A-6. **C still owes both** — P-2 and A-2 are
-still TODO stubs, and the anti-penalty checklist in §4 prices each missing
-entry at $-2$. That is the one outstanding item in this table.
+**Governance entries, as of 2026-11-30.** O has P-1, P-5, A-1 and A-5; C has
+P-2, A-2 and A-7; R has P-3 and A-3; A has P-4, A-4 and A-6. Every member
+has written at least one entry in both files, so the anti-penalty checklist
+in §4 is complete and nothing is outstanding in this table.
 
 *R's and C's own rows are theirs to expand; the summaries above are read from
 the merged PRs and the files' owner headers, not written on their behalf.*
