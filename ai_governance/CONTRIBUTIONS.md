@@ -159,7 +159,7 @@ Update as you go. An honest, slightly uneven table beats a suspiciously perfect 
 
 | Member | Module | Commits | PRs reviewed | Approx. hours | Main contributions |
 |---|---|---|---|---|---|
-| O | 1 | 8 | | | Cohort construction and filter audit; data dictionary with point-in-time review; data-quality report; preprocessing rationale and allowlist-based feature selection; notebooks 1.1, 2.1, 2.2; Module 1 figures and report sections (Business Scope, Data description) |
+| O | 1 | 8 (main, no merges, 2026-12-09) | 2 PRs merged (#1, #2; git) | not recorded | Cohort construction and filter audit; data dictionary with point-in-time review; data-quality report; preprocessing rationale and allowlist-based feature selection; notebooks 1.1, 2.1, 2.2; Module 1 figures and report sections (Business Scope, Data description) |
 | C | 2 | 6 (main, no merges, 2026-11-27) | 4 PRs merged (git) | not recorded | `docs/04`, `docs/05`, `docs/06` (three benchmarks verified against full text), `src/validation/*`, `src/models/baseline.py`, notebooks 2.3–2.5, report Formalisation, data splitting and the leakage table; P-2, A-2, A-7 |
 | R | 3 | 24 (main, no merges, 2026-11-27) | 17 PRs merged (git) | not recorded | AutoML v0.1–v0.3 (`src/automl/{pipeline,experiment,v0_1,v0_2,v0_3}.py`, `src/models/{classical,ensemble}.py`, `src/utils/io.py`); the grid-search and feature-selection checks; docs 07–10; notebooks 2.6, 3.1–3.3; report Algorithm description, Limitations and Algorithm implementation; P-3, A-3 |
 | A | 4 | 31 | #23 (self-review; R reviews A per §2) | ~30 | Repository scaffolding; `src/evaluation/*` (metrics, calibration, diagnostics) and `src/utils/plotting.py`; FT-Transformer from scratch in `src/models/deep.py` + `src/automl/v0_4.py`; the v0.4 run (4 runs × 2 feature sets) and `docs/11_ALGORITHM_CARD_DL.md`; `docs/10` v0.4 section (L4.1–L4.8); the single test scoring via `scripts/run_final_test.py` and its validation rehearsals; `scripts/report_figures.py` and `scripts/report_numbers.py`; notebooks 3.4, 4.1, 4.2; the week-1, week-2, week-3 and week-4 deliverables; report sections Results and Discussion; the 2026-11-25 audit of modules 1–2; governance entries P-4, A-4, A-6 |
@@ -201,7 +201,7 @@ git push -u origin module-1-data-audit
 
 | Member | Git identity | Commits | Authored content |
 |---|---|---:|---|
-| O | Khadraouix | 9 | `docs/00`–`03`, `src/data/*`, `src/features/*`, notebooks 1.1 / 2.1 / 2.2, `src/utils/plotting.py`, P-1 and A-5 |
+| O | Khadraouix | 9 | `docs/00`–`03`, `src/data/*`, `src/features/*`, notebooks 1.1 / 2.1 / 2.2, `src/utils/plotting.py`, P-1, P-5, A-1 and A-5 |
 | C | Clement Samson / clementsmsn92 | 7 (3 with content) | `docs/04`, `docs/05`, `src/validation/*`, `src/models/baseline.py`, `tests/test_{baseline,splits,leakage}.py` |
 | A | aydi26 | 41 | scaffolding; `src/evaluation/*`, `src/utils/plotting.py`, `src/models/deep.py`, `src/automl/v0_4.py`; `docs/11` and the v0.4 half of `docs/10`; the single test scoring and the report scripts; notebooks 3.4 / 4.1 / 4.2; the four weekly deliverables and the report's Results and Discussion; the 2026-11-25 audit; P-4, A-4, A-6 |
 | R | Kuete Tiomela Richard / richardghostr | 29 | module 3 complete: `src/automl/{pipeline,v0_1,v0_2,v0_3}.py`, `src/models/{classical,ensemble}.py`, `src/utils/io.py`, `docs/07`, the v0.1–v0.3 sections of `docs/10`; P-3, A-3 |
